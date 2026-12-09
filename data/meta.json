@@ -1,15 +1,15 @@
 {
- "updatedAt": "2026-12-08T13:47:00.995Z",
- "added": 18,
+ "updatedAt": "2026-12-09T15:42:04.939Z",
+ "added": 27,
  "counts": {
-  "SomosKudasai": 4,
-  "Automaton": 6,
-  "SoraNews24": 6,
-  "Anime News Network": 1,
-  "Dexerto Anime": 1,
+  "SomosKudasai": 8,
+  "Automaton": 12,
+  "SoraNews24": 7,
+  "Dexerto Anime": 0,
   "X": 0
  },
  "errors": [
+  "Anime News Network: HTTP 403",
   "MTL: แปลไม่ได้ชั่วคราว จะลองใหม่รอบหน้า"
  ],
  "total": 400,
