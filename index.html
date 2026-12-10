@@ -87,6 +87,18 @@ main.desk{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:18p
 .pill.new{color:var(--warn);background:var(--warn-soft);border-color:transparent}
 .pill.written{color:var(--accent);background:var(--soft);border-color:transparent}
 .pill.posted{color:var(--ok);background:var(--ok-soft);border-color:transparent}
+.itemwrap{position:relative}
+.itemwrap .item{padding-right:48px}
+.favbtn{position:absolute;top:6px;right:6px;width:40px;height:40px;border-radius:8px;border:0;background:transparent;font-size:22px;line-height:1;color:var(--muted);display:grid;place-items:center}
+.favbtn:hover{background:var(--bg)}
+.favbtn[aria-pressed="true"]{color:#e0a100}
+.pill.done{color:var(--ok);background:var(--ok-soft);border-color:transparent}
+.pill.fav{color:#a87800;background:#fff3cc;border-color:transparent}
+@media (prefers-color-scheme: dark){.pill.fav{color:#ffd45c;background:#3a2f10}}
+.btn[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);background:var(--soft)}
+.favbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:13.5px}
+.banner.act{cursor:pointer}
+@media (pointer:coarse){.chip{padding:7px 12px}.btn.sm{padding:8px 12px}.btn{min-height:40px}}
 .empty{padding:28px 16px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:10px;background:var(--panel)}
 .more{margin-top:6px}
 
@@ -146,9 +158,8 @@ code{font-family:var(--f-mono);font-size:12.5px;background:var(--bg);padding:1px
     <div class="brand"><h1><a href="./" id="brandLink" title="รีเฟรชหน้า">Otaku <b>Desk</b></a></h1><small>หาข่าว อนิเมะ · เกม · ญี่ปุ่น · คอสเพลย์ → เขียนบทความสไตล์เพจ</small></div>
     <div class="stats" aria-label="สถิติ">
       <div class="stat">ทั้งหมด <b id="sAll">0</b></div>
-      <div class="stat">รอเขียน <b id="sNew">0</b></div>
-      <div class="stat">เขียนแล้ว <b id="sWritten">0</b></div>
-      <div class="stat">โพสต์แล้ว <b id="sPosted">0</b></div>
+      <div class="stat">★ Fav <b id="sFav">0</b></div>
+      <div class="stat">ทำแล้ว <b id="sDone">0</b></div>
     </div>
     <div class="row">
       <button class="btn primary" id="btnUpdate" type="button">อัปเดตข่าว</button>
@@ -171,11 +182,12 @@ code{font-family:var(--f-mono);font-size:12.5px;background:var(--bg);padding:1px
   <section aria-label="รายการข่าว">
     <div class="filters">
       <input type="search" id="q" placeholder="ค้นหาข่าว…" aria-label="ค้นหาข่าว">
-      <select id="fStatus" aria-label="สถานะ"><option value="">ทุกสถานะ</option><option value="new">รอเขียน</option><option value="written">เขียนแล้ว</option><option value="posted">โพสต์แล้ว</option></select>
-      <select id="fOrigin" aria-label="แหล่ง"><option value="">ทุกแหล่ง</option><option value="x">X</option><option value="web">เว็บข่าว</option><option value="manual">เพิ่มเอง</option></select>
+      <select id="fStatus" aria-label="แสดง"><option value="">ทุกข่าว</option><option value="fav">★ Fav</option><option value="todo">ยังไม่ทำ</option><option value="done">ทำแล้ว</option></select>
+      <select id="fOrigin" aria-label="แหล่ง"><option value="">ทุกแหล่ง</option><option value="x">X</option><option value="web">เว็บข่าว</option></select>
       <select id="fSort" aria-label="เรียงตาม"><option value="fetched">ดึงมาล่าสุด</option><option value="posted">โพสต์ล่าสุด</option><option value="likes">ไลก์เยอะสุด</option></select>
     </div>
     <div class="chips" id="cats" style="margin-bottom:12px"></div>
+    <div class="favbar" id="favBar" hidden><span>★ Fav <b id="favN">0</b> ข่าว</span><button class="btn sm" type="button" id="btnFavOnly">ดูเฉพาะ Fav</button><button class="btn sm" type="button" id="btnFavCopy">คัดลอกรายการ</button><button class="btn sm" type="button" id="btnFavCsv">ดาวน์โหลด (Excel/CSV)</button></div>
     <div class="feed" id="feed"><div class="empty">กำลังโหลดข่าว…</div></div>
     <div class="more" id="moreWrap" hidden><button class="btn" id="btnMore" type="button" style="width:100%;justify-content:center">ดูเพิ่ม</button></div>
   </section>
@@ -183,8 +195,9 @@ code{font-family:var(--f-mono);font-size:12.5px;background:var(--bg);padding:1px
   <section class="pad" id="pad" aria-label="เขียนบทความ">
     <div id="padEmpty" class="empty" style="border:0">เลือกข่าวทางซ้ายเพื่อเริ่มเขียน</div>
     <div id="padBody" hidden>
-      <div class="row"><span class="tag" id="pCat"></span><span class="pill" id="pStatus"></span><span class="hint" id="pSrc"></span></div>
+      <div class="row"><span class="tag" id="pCat"></span><span class="pill" id="pStatus" hidden></span><span class="hint" id="pSrc"></span></div>
       <h2 id="pTitle"></h2>
+      <div class="row" style="margin-bottom:6px"><button class="btn" type="button" id="btnFav" aria-pressed="false">☆ Fav</button><button class="btn" type="button" id="btnDone" aria-pressed="false">✓ ทำแล้ว</button></div>
       <div class="times" id="pTimes"></div>
       <div class="gallery" id="pImgs"></div>
       <div class="row" id="pImgTools" hidden><span class="hint" id="pImgCount"></span><button class="btn sm ghost" id="btnCopyImgs" type="button">คัดลอกลิงก์รูปทั้งหมด</button></div>
@@ -208,14 +221,7 @@ code{font-family:var(--f-mono);font-size:12.5px;background:var(--bg);padding:1px
         <button class="btn primary" id="btnPrompt" type="button">คัดลอกพรอมต์</button>
         <a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">เปิด Claude ↗</a>
       </div>
-      <div class="hint" id="wState" style="margin-top:6px">กดคัดลอกพรอมต์ → วางใน Claude → เอาบทความที่ได้กลับมาวางในช่องด้านล่าง</div>
-      <textarea class="article" id="article" style="margin-top:12px" placeholder="วางบทความที่ได้จาก Claude ตรงนี้ แก้ไขได้เลย"></textarea>
-      <div class="row" style="margin-top:8px">
-        <button class="btn" id="btnCopy" type="button">คัดลอกบทความ</button>
-        <button class="btn" id="btnSave" type="button">บันทึก</button>
-        <button class="btn" id="btnPosted" type="button">ติ๊กว่าโพสต์แล้ว</button>
-        <span class="counter" id="count">0 ตัวอักษร</span>
-      </div>
+      <div class="hint" id="wState" style="margin-top:6px">กดคัดลอกพรอมต์ → วางใน Claude → ได้บทความแล้วกด “✓ ทำแล้ว” ไว้กันลืม</div>
     </div>
   </section>
 </main>
@@ -230,20 +236,6 @@ code{font-family:var(--f-mono);font-size:12.5px;background:var(--bg);padding:1px
       </div>
       <div class="row"><button class="btn primary" type="button" id="btnLinkSend">ดึงข่าวจากลิงก์</button><span class="hint" id="linkState">ใช้เวลาราว 1–2 นาที</span></div>
     </div>
-    <form class="box" id="fManual">
-      <h3>เพิ่มเอง (เก็บในเบราว์เซอร์นี้)</h3>
-      <div class="field">หัวข้อข่าว<input id="mTitle" required></div>
-      <div class="two">
-        <div class="field">หมวดหมู่<select id="mCat"></select></div>
-        <div class="field">แหล่งที่มา<input id="mSource" placeholder="เช่น Automaton"></div>
-      </div>
-      <div class="field">สรุป / เนื้อหา<textarea id="mSummary"></textarea></div>
-      <div class="two">
-        <div class="field">ลิงก์ข่าวต้นทาง<input id="mUrl" type="url" placeholder="https://"></div>
-        <div class="field">ลิงก์รูป (คั่นด้วยเว้นวรรค)<input id="mImgs" placeholder="https://….jpg"></div>
-      </div>
-      <div class="row" style="justify-content:flex-end"><button class="btn primary" type="submit">บันทึก</button></div>
-    </form>
     <div class="row" style="justify-content:flex-end"><button class="btn ghost" type="button" id="btnAddClose">ปิด</button></div>
   </div>
 </dialog>
@@ -268,7 +260,7 @@ code{font-family:var(--f-mono);font-size:12.5px;background:var(--bg);padding:1px
     </div>
     <div class="box">
       <h3>สำรองข้อมูล</h3>
-      <p class="hint" style="margin:0">บทความที่เขียน สถานะ และข่าวที่เพิ่มเอง เก็บอยู่ในเบราว์เซอร์นี้ ส่งออกไว้เป็นไฟล์ หรือนำเข้าไปใช้อีกเครื่องได้</p>
+      <p class="hint" style="margin:0">Fav, สถานะ “ทำแล้ว” และคำแปล เก็บอยู่ในเบราว์เซอร์นี้ ส่งออกไว้เป็นไฟล์ หรือนำเข้าไปใช้อีกเครื่องได้</p>
       <div class="row"><button class="btn sm" type="button" id="btnExport">ส่งออก</button><button class="btn sm" type="button" id="btnImport">นำเข้า</button><input type="file" id="importFile" class="file-in" accept="application/json,.json"><span class="hint" id="backupMsg"></span></div>
     </div>
     <div class="row" style="justify-content:flex-end">
@@ -353,7 +345,7 @@ const repo = () => (settings.repo || guessRepo()).trim();
 const keepDays = () => +(settings.keep || 14);
 
 function toast(m){ const t=$("#toast"); t.textContent=m; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true,2800); }
-function banner(m){ const b=$("#banner"); b.hidden=!m; b.textContent=m||""; }
+function banner(m){ const b=$("#banner"); b.hidden=!m; b.textContent=m||""; b.classList.toggle("act",!!m); b.setAttribute("role",m?"button":""); b.tabIndex=m?0:-1; }
 function esc(s){ return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 function hash(s){ let h=2166136261; for(const c of s){ h^=c.codePointAt(0); h=Math.imul(h,16777619); } return (h>>>0).toString(36); }
 function toMs(v){ if(!v) return 0; if(typeof v==="number") return v; const t=Date.parse(v); return isNaN(t)?0:t; }
@@ -364,15 +356,22 @@ const postedAt = n => toMs(n.publishedAt);
 const fetchedAt = n => toMs(n.fetchedAt||n.createdAt);
 const originOf = n => n.origin==="x"?"x":(n.origin==="manual"?"manual":"web");
 const isThai = s => /[฀-๿]/.test(s||"");
-const STATUS_TH={new:"รอเขียน",written:"เขียนแล้ว",posted:"โพสต์แล้ว"};
 const st = id => state[id] || {};
+// migrate old written/posted -> done
+for(const [k,v] of Object.entries(state)){ if(v && (v.status==="written"||v.status==="posted") && v.done===undefined) v.done=true; }
 function setState(id, patch){ state[id]={...st(id),...patch,updatedAt:Date.now()}; ls.set("od.state",state); }
-const statusOf = n => st(n.id).status || "new";
+const isFav = n => !!st(n.id).fav;
+const isDone = n => !!st(n.id).done;
+function snap(n){ return {id:n.id,title:n.title,category:n.category,source:n.source,url:n.url,origin:n.origin,images:(n.images||[]).slice(0,4),summary:(n.summary||"").slice(0,800),details:(n.details||"").slice(0,2000),publishedAt:n.publishedAt,fetchedAt:n.fetchedAt||n.createdAt,likes:n.likes,mtlTitle:n.mtlTitle,mtlSummary:n.mtlSummary}; }
 const mtlOf = n => ({t:n.mtlTitle||st(n.id).mtlTitle||"", s:n.mtlSummary||st(n.id).mtlSummary||""});
 async function copyText(t){ try{ await navigator.clipboard.writeText(t); return true; }catch{ const ta=document.createElement("textarea"); ta.value=t; document.body.append(ta); ta.select(); let ok=false; try{ ok=document.execCommand("copy"); }catch{} ta.remove(); return ok; } }
 
 /* ---------- data ---------- */
-function merge(){ news=[...localItems, ...remote].filter(n=>!st(n.id).hidden); render(); }
+function merge(){
+  const ids=new Set([...localItems,...remote].map(n=>n.id));
+  const kept=Object.entries(state).filter(([id,v])=>v.fav&&v.snap&&!ids.has(id)).map(([,v])=>({...v.snap,kept:true}));
+  news=[...localItems, ...remote, ...kept].filter(n=>!st(n.id).hidden); render();
+}
 async function loadNews(fresh){
   let data=null, meta=null;
   if(fresh){
@@ -410,19 +409,20 @@ function listTitle(n){ const m=mtlOf(n); if(isThai(n.title)||!m.t) return `<h3>$
 function render(){
   const q=$("#q").value.trim().toLowerCase(), fs=$("#fStatus").value, fo=$("#fOrigin").value, sort=$("#fSort").value;
   $("#sAll").textContent=news.length;
-  $("#sNew").textContent=news.filter(n=>statusOf(n)==="new").length;
-  $("#sWritten").textContent=news.filter(n=>statusOf(n)==="written").length;
-  $("#sPosted").textContent=news.filter(n=>statusOf(n)==="posted").length;
-  const list=news.filter(n=>(!filterCat||n.category===filterCat)&&(!fs||statusOf(n)===fs)&&(!fo||originOf(n)===fo)&&(!q||`${n.title} ${n.summary} ${n.source} ${mtlOf(n).t}`.toLowerCase().includes(q)));
+  const favN=news.filter(isFav).length;
+  $("#sFav").textContent=favN; $("#sDone").textContent=news.filter(isDone).length;
+  $("#favBar").hidden=!favN; $("#favN").textContent=favN; $("#btnFavOnly").textContent=fs==="fav"?"ดูทุกข่าว":"ดูเฉพาะ Fav";
+  const okS=n=>!fs||(fs==="fav"&&isFav(n))||(fs==="done"&&isDone(n))||(fs==="todo"&&!isDone(n));
+  const list=news.filter(n=>(!filterCat||n.category===filterCat)&&okS(n)&&(!fo||originOf(n)===fo)&&(!q||`${n.title} ${n.summary} ${n.source} ${mtlOf(n).t}`.toLowerCase().includes(q)));
   const key = sort==="posted" ? (n=>postedAt(n)||fetchedAt(n)) : sort==="likes" ? (n=>+n.likes||0) : (n=>fetchedAt(n));
   list.sort((a,b)=>key(b)-key(a) || fetchedAt(b)-fetchedAt(a));
   const feed=$("#feed");
   if(!news.length) feed.innerHTML=`<div class="empty">ยังไม่มีข่าว<br><span class="hint">กด “อัปเดตข่าว” หรือ “+ เพิ่มข่าว”</span></div>`;
-  else if(!list.length) feed.innerHTML=`<div class="empty">ไม่มีข่าวที่ตรงกับตัวกรอง</div>`;
-  else feed.innerHTML=list.slice(0,shown).map(n=>{ const s=statusOf(n); return `<button type="button" class="item" data-id="${n.id}" aria-current="${n.id===selId}">
+  else if(!list.length) feed.innerHTML=`<div class="empty">${fs==="fav"?"ยังไม่มีข่าวที่กด ★ Fav<br><span class=\"hint\">กดดาว ☆ ที่มุมขวาของข่าวเพื่อเก็บไว้</span>":"ไม่มีข่าวที่ตรงกับตัวกรอง"}</div>`;
+  else feed.innerHTML=list.slice(0,shown).map(n=>{ const f=isFav(n); return `<div class="itemwrap"><button type="button" class="item" data-id="${n.id}" aria-current="${n.id===selId}">
       ${thumbHtml(n)}
-      <span style="min-width:0">${listTitle(n)}<span class="meta"><span class="tag">${esc(n.category||"Viral")}</span><span class="pill ${s}">${STATUS_TH[s]}</span><span>${esc(n.source||"")}</span>${n.likes?`<span>· ♥ ${Number(n.likes).toLocaleString()}</span>`:""}</span><span class="meta when" style="margin-top:2px">${postedAt(n)?`<span title="เวลาที่ต้นทางโพสต์">โพสต์ ${fmtShort(postedAt(n))}</span><span>·</span>`:""}<span title="เวลาที่ระบบดึงมา">ดึงมา ${fmtShort(fetchedAt(n))}</span></span></span>
-    </button>`; }).join("");
+      <span style="min-width:0">${listTitle(n)}<span class="meta"><span class="tag">${esc(n.category||"Viral")}</span>${isDone(n)?`<span class="pill done">ทำแล้ว</span>`:""}${n.kept?`<span class="pill" title="ข่าวนี้หลุดจากรายการหลักแล้ว แต่เก็บไว้เพราะกด Fav">เก็บไว้</span>`:""}<span>${esc(n.source||"")}</span>${n.likes?`<span>· ♥ ${Number(n.likes).toLocaleString()}</span>`:""}</span><span class="meta when" style="margin-top:2px">${postedAt(n)?`<span title="เวลาที่ต้นทางโพสต์">โพสต์ ${fmtShort(postedAt(n))}</span><span>·</span>`:""}<span title="เวลาที่ระบบดึงมา">ดึงมา ${fmtShort(fetchedAt(n))}</span></span></span>
+    </button><button type="button" class="favbtn" data-fav="${n.id}" aria-pressed="${f}" aria-label="${f?"เอาออกจาก Fav":"เพิ่มเข้า Fav"}" title="${f?"เอาออกจาก Fav":"เพิ่มเข้า Fav"}">${f?"★":"☆"}</button></div>`; }).join("");
   $("#moreWrap").hidden=list.length<=shown;
   renderPad();
 }
@@ -431,9 +431,8 @@ function renderPad(){
   const n=news.find(x=>x.id===selId);
   $("#padEmpty").hidden=!!n; $("#padBody").hidden=!n;
   if(!n) return;
-  const s=statusOf(n);
   $("#pCat").textContent=n.category||"Viral";
-  const ps=$("#pStatus"); ps.className="pill "+s; ps.textContent=STATUS_TH[s];
+  const bf=$("#btnFav"), bd=$("#btnDone"); bf.setAttribute("aria-pressed",isFav(n)); bf.textContent=isFav(n)?"★ Fav แล้ว":"☆ Fav"; bd.setAttribute("aria-pressed",isDone(n)); bd.textContent=isDone(n)?"✓ ทำแล้ว":"ทำเครื่องหมายว่าทำแล้ว";
   $("#pSrc").textContent=[n.source, n.likes?`♥ ${Number(n.likes).toLocaleString()}`:""].filter(Boolean).join(" · ");
   $("#pTitle").textContent=n.title;
   $("#pTimes").innerHTML=`<span>โพสต์เมื่อ <b>${postedAt(n)?esc(fmtTime(postedAt(n))):"ไม่ทราบ"}</b>${postedAt(n)?` (${ago(postedAt(n))})`:""}</span><span>ดึงมาเมื่อ <b>${esc(fmtTime(fetchedAt(n)))}</b> (${ago(fetchedAt(n))})</span>`;
@@ -446,8 +445,6 @@ function renderPad(){
   $("#pRaw").textContent=n.details||"(ไม่มีเนื้อหาเต็ม)";
   const l=$("#pLink"); if(n.url){ l.href=n.url; l.hidden=false; } else l.hidden=true;
   $("#btnHide").textContent=n.origin==="manual"?"ลบข่าวนี้":"ซ่อนข่าวนี้";
-  $("#btnPosted").textContent=s==="posted"?"ยกเลิกสถานะโพสต์":"ติ๊กว่าโพสต์แล้ว";
-  if(padShownId!==n.id){ padShownId=n.id; $("#article").value=st(n.id).article||""; updateCount(); }
 }
 function renderMtl(n){
   const box=$("#pMtl"), m=mtlOf(n);
@@ -456,7 +453,6 @@ function renderMtl(n){
   box.innerHTML = m.t ? `<div class="label">แปลคร่าวๆ <span class="mtl">MTL</span></div><p style="margin:4px 0;font-weight:600">${esc(m.t)}</p>${m.s?`<p class="brief" style="margin:0">${esc(m.s)}</p>`:""}<p class="hint" style="margin:6px 0 0">แปลอัตโนมัติด้วย Google Translate ใช้ดูคร่าวๆ เท่านั้น</p>`
     : `<div class="row"><button class="btn sm" type="button" id="btnMtl">แปลคร่าวๆ (ฟรี)</button><span class="hint">ข่าวนี้ยังไม่ได้แปล</span></div>`;
 }
-function updateCount(){ $("#count").textContent=$("#article").value.length+" ตัวอักษร"; }
 async function gtx(t){ const r=await fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=th&dt=t",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},body:"q="+encodeURIComponent(String(t).slice(0,1500))}); if(!r.ok) throw new Error(r.status); const j=await r.json(); return (j[0]||[]).map(s=>s[0]||"").join(""); }
 
 /* ---------- GitHub (manual runs only) ---------- */
@@ -485,7 +481,9 @@ function showRun(r){
   return live;
 }
 async function loadRun(){
-  try{ const runs=await gh(`/repos/${repo()}/actions/workflows/${WF}/runs?per_page=1`,{noAuth:!settings.gh}); if(showRun(runs.workflow_runs?.[0])) startPolling(); }catch{}
+  if(!settings.gh) banner("ยังไม่ได้ใส่ GitHub token — ปุ่มอัปเดตข่าว/เพิ่มข่าวจะยังใช้ไม่ได้ (แตะเพื่อตั้งค่า)");
+  try{ const runs=await gh(`/repos/${repo()}/actions/workflows/${WF}/runs?per_page=1`,{noAuth:!settings.gh}); if(settings.gh) banner(""); if(showRun(runs.workflow_runs?.[0])) startPolling(); }
+  catch(e){ if(e.status===401) banner("GitHub token หมดอายุหรือใช้ไม่ได้แล้ว — แตะตรงนี้เพื่อใส่ token ใหม่"); }
 }
 function busy(on){ ["#btnUpdate","#btnLinkSend","#btnClean"].forEach(s=>$(s).disabled=on); }
 async function dispatch(mode, links=""){
@@ -570,13 +568,13 @@ async function testToken(t, r){
 
 /* ---------- events ---------- */
 $("#brandLink").onclick=e=>{ e.preventDefault(); location.reload(); };
-$("#feed").addEventListener("click",e=>{ const b=e.target.closest(".item"); if(!b) return; selId=b.dataset.id; render(); if(innerWidth<=920) $("#pad").scrollIntoView({behavior:"smooth",block:"start"}); });
+$("#feed").addEventListener("click",e=>{ const fb=e.target.closest(".favbtn"); if(fb){ toggleFav(fb.dataset.fav); return; } const b=e.target.closest(".item"); if(!b) return; selId=b.dataset.id; render(); if(innerWidth<=920) $("#pad").scrollIntoView({behavior:"smooth",block:"start"}); });
 $("#cats").addEventListener("click",e=>{ const b=e.target.closest(".chip"); if(!b) return; filterCat=b.dataset.cat; shown=PAGE; renderCats(); render(); });
 ["#q","#fStatus","#fOrigin","#fSort"].forEach(s=>$(s).addEventListener("input",()=>{ shown=PAGE; render(); }));
 $("#btnMore").onclick=()=>{ shown+=PAGE; render(); };
 
 $("#btnUpdate").onclick=async()=>{ try{ await dispatch("all"); toast("สั่งอัปเดตแล้ว ใช้เวลาราว 1–3 นาที"); }catch(e){ if(e.message!=="no_token") toast(ghErr(e)); } };
-$("#btnAdd").onclick=()=>{ $("#linkState").textContent=settings.gh?"ใช้เวลาราว 1–2 นาที":"ต้องใส่ GitHub token ในหน้าตั้งค่าก่อน"; $("#dAdd").showModal(); };
+$("#btnAdd").onclick=()=>{ $("#linkInput").focus(); $("#linkState").textContent=settings.gh?"ใช้เวลาราว 1–2 นาที":"ต้องใส่ GitHub token ในหน้าตั้งค่าก่อน"; $("#dAdd").showModal(); };
 $("#btnAddClose").onclick=()=>$("#dAdd").close();
 $("#btnLinkSend").onclick=async()=>{
   const urls=[...new Set(($("#linkInput").value.match(/https?:\/\/[^\s<>"'`]+/g)||[]).map(u=>u.replace(/[)\]>,.。、]+$/,"")))];
@@ -584,16 +582,6 @@ $("#btnLinkSend").onclick=async()=>{
   try{ await dispatch("links", urls.join(" ")); $("#linkState").textContent=`ส่งแล้ว ${urls.length} ลิงก์ — ข่าวจะขึ้นเองเมื่อดึงเสร็จ`; $("#linkInput").value=""; }
   catch(e){ $("#linkState").textContent=e.message==="no_token"?"ต้องใส่ GitHub token ในหน้าตั้งค่าก่อน":ghErr(e); }
 };
-$("#mCat").innerHTML=CATS.map(c=>`<option>${c}</option>`).join("");
-$("#fManual").addEventListener("submit",e=>{
-  e.preventDefault();
-  const title=$("#mTitle").value.trim(); if(!title) return;
-  const url=$("#mUrl").value.trim();
-  const item={id:"m"+hash(url||title+Date.now()),title,category:$("#mCat").value,source:$("#mSource").value.trim()||"เพิ่มเอง",summary:$("#mSummary").value.trim(),details:$("#mSummary").value.trim(),url,images:$("#mImgs").value.split(/\s+/).filter(u=>/^https?:\/\//.test(u)),origin:"manual",createdAt:Date.now(),fetchedAt:Date.now()};
-  localItems=[item,...localItems.filter(x=>x.id!==item.id)]; ls.set("od.local",localItems);
-  selId=item.id; e.target.reset(); $("#dAdd").close(); merge(); toast("บันทึกแล้ว");
-});
-
 $("#btnSettings").onclick=openSettings;
 $("#btnSetClose").onclick=()=>$("#dSet").close();
 $("#btnTestGh").onclick=async()=>{
@@ -641,12 +629,22 @@ $("#pMtl").addEventListener("click",async e=>{ const b=e.target.closest("#btnMtl
 $("#btnHide").onclick=()=>{ const n=news.find(x=>x.id===selId); if(!n) return;
   if(n.origin==="manual"){ localItems=localItems.filter(x=>x.id!==n.id); ls.set("od.local",localItems); } else setState(n.id,{hidden:true});
   selId=null; padShownId=null; merge(); toast(n.origin==="manual"?"ลบแล้ว":"ซ่อนแล้ว"); };
+function toggleFav(id){ const n=news.find(x=>x.id===id); if(!n) return; const on=!isFav(n); setState(id,{fav:on,snap:on?snap(n):undefined}); render(); toast(on?"เพิ่มเข้า ★ Fav แล้ว":"เอาออกจาก Fav แล้ว"); }
+$("#btnFav").onclick=()=>{ if(selId) toggleFav(selId); };
+$("#btnDone").onclick=()=>{ const n=news.find(x=>x.id===selId); if(!n) return; setState(n.id,{done:!isDone(n)}); render(); };
+$("#btnFavOnly").onclick=()=>{ $("#fStatus").value=$("#fStatus").value==="fav"?"":"fav"; shown=PAGE; render(); };
+const favList=()=>news.filter(isFav).sort((a,b)=>fetchedAt(b)-fetchedAt(a));
+$("#btnFavCopy").onclick=async()=>{ const t=favList().map(n=>{ const m=mtlOf(n); return [n.title, m.t&&!isThai(n.title)?"("+m.t+")":"", n.url||""].filter(Boolean).join("\n"); }).join("\n\n"); toast(await copyText(t)?"คัดลอกรายการ Fav แล้ว":"คัดลอกไม่ได้"); };
+$("#btnFavCsv").onclick=()=>{
+  const q=v=>'"'+String(v??"").replace(/"/g,'""').replace(/\r?\n/g," ")+'"';
+  const rows=[["หัวข้อ","แปลคร่าวๆ","หมวด","แหล่ง","ลิงก์","โพสต์เมื่อ","ไลก์","ทำแล้ว","สรุป","รูป"]].concat(favList().map(n=>[n.title,mtlOf(n).t,n.category,n.source,n.url,postedAt(n)?fmtTime(postedAt(n)):"",n.likes||"",isDone(n)?"ใช่":"",n.summary,(n.images||[]).join(" ")]));
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(q).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
+  a.download=`otaku-desk-fav-${new Date().toISOString().slice(0,10)}.csv`; document.body.append(a); a.click(); a.remove();
+};
+$("#banner").addEventListener("click",()=>{ if(!$("#banner").hidden) openSettings(); });
+$("#banner").addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); openSettings(); } });
 $("#btnPrompt").onclick=async()=>{ const n=news.find(x=>x.id===selId); if(!n) return; toast(await copyText(buildPrompt(n))?"คัดลอกพรอมต์แล้ว ไปวางใน Claude ได้เลย":"คัดลอกไม่ได้"); };
-$("#article").addEventListener("input",updateCount);
-$("#btnCopy").onclick=async()=>{ toast(await copyText($("#article").value)?"คัดลอกบทความแล้ว":"คัดลอกไม่ได้ ลองเลือกข้อความเอง"); };
 $("#btnCopyImgs").onclick=async()=>{ const n=news.find(x=>x.id===selId); if(n&&await copyText((n.images||[]).join("\n"))) toast("คัดลอกลิงก์รูปแล้ว"); };
-$("#btnSave").onclick=()=>{ const n=news.find(x=>x.id===selId); if(!n) return; const a=$("#article").value; setState(n.id,{article:a,status:statusOf(n)==="posted"?"posted":(a.trim()?"written":"new")}); render(); toast("บันทึกแล้ว"); };
-$("#btnPosted").onclick=()=>{ const n=news.find(x=>x.id===selId); if(!n) return; const posted=statusOf(n)==="posted"; const a=$("#article").value; setState(n.id,{article:a,status:posted?(a.trim()?"written":"new"):"posted",postedAt:posted?null:Date.now()}); render(); toast(posted?"ยกเลิกสถานะโพสต์":"ติ๊กว่าโพสต์แล้ว"); };
 
 /* ---------- boot ---------- */
 $("#keepLabel").textContent=keepDays();
