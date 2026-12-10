@@ -17,12 +17,6 @@
   "url": "https://soranews24.com/feed/"
  },
  {
-  "name": "Anime News Network",
-  "type": "rss",
-  "url": "https://www.animenewsnetwork.com/all/rss.xml?ann-edition=w",
-  "linkFilter": "/interest/"
- },
- {
   "name": "Dexerto Anime",
   "type": "rss",
   "url": "https://www.dexerto.com/anime/feed/"
