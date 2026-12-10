@@ -57,8 +57,6 @@ header.top{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom
 .dot.on{background:var(--ok)} .dot.off{background:var(--bad)} .dot.run{background:var(--warn);animation:pulse 1s infinite alternate}
 @keyframes pulse{to{opacity:.3}}
 @media (prefers-reduced-motion:reduce){.dot.run{animation:none}}
-.timeedit{display:inline-flex;gap:6px;align-items:center}
-.timeedit input{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:3px 6px;font-family:var(--f-mono)}
 .banner{margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--warn-soft);color:var(--ink);font-size:13.5px;border:1px solid var(--line)}
 
 main.desk{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:18px;padding-block:16px 40px}
@@ -137,6 +135,9 @@ dialog::backdrop{background:rgba(10,10,16,.55)}
 ol.steps{margin:0;padding-left:20px;font-size:13.5px;color:var(--muted)}
 code{font-family:var(--f-mono);font-size:12.5px;background:var(--bg);padding:1px 5px;border-radius:4px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:14px;z-index:50;max-width:calc(100vw - 32px)}
+.statusbar .sep{color:var(--line)}
+.file-in{display:none}
+.danger{color:var(--bad)}
 </style>
 </head>
 <body>
@@ -150,7 +151,7 @@ code{font-family:var(--f-mono);font-size:12.5px;background:var(--bg);padding:1px
       <div class="stat">โพสต์แล้ว <b id="sPosted">0</b></div>
     </div>
     <div class="row">
-      <button class="btn primary" id="btnUpdate" type="button">อัปเดตข่าวตอนนี้</button>
+      <button class="btn primary" id="btnUpdate" type="button">อัปเดตข่าว</button>
       <button class="btn" id="btnAdd" type="button">+ เพิ่มข่าว</button>
       <button class="btn ghost" id="btnSettings" type="button">ตั้งค่า</button>
     </div>
@@ -158,12 +159,10 @@ code{font-family:var(--f-mono);font-size:12.5px;background:var(--bg);padding:1px
 </header>
 
 <div class="wrap">
-  <div class="autobar" id="autobar">
-    <span><span class="dot" id="autoDot"></span>อัปเดตอัตโนมัติ <b id="autoState">กำลังเช็ก…</b></span>
-    <span class="timeedit">ทุกวันเวลา <input type="time" id="autoTime" value="10:00" aria-label="เวลาอัปเดตอัตโนมัติ (เวลาไทย)"> น. <button class="btn sm" id="btnSaveTime" type="button">ตั้งเวลา</button></span>
-    <button class="btn sm" id="btnToggle" type="button">หยุดอัตโนมัติ</button>
+  <div class="autobar statusbar">
     <span>อัปเดตล่าสุด <b id="lastUpdate">—</b></span>
     <span id="runState"></span>
+    <span class="hint">โหมดกดเอง · ไม่มีการดึงข่าวอัตโนมัติ · เก็บข่าวย้อนหลัง <b id="keepLabel">14</b> วัน</span>
   </div>
   <div class="banner" id="banner" hidden></div>
 </div>
@@ -189,10 +188,9 @@ code{font-family:var(--f-mono);font-size:12.5px;background:var(--bg);padding:1px
       <div class="times" id="pTimes"></div>
       <div class="gallery" id="pImgs"></div>
       <div class="row" id="pImgTools" hidden><span class="hint" id="pImgCount"></span><button class="btn sm ghost" id="btnCopyImgs" type="button">คัดลอกลิงก์รูปทั้งหมด</button></div>
-      <div class="label" style="margin-top:8px">สรุปข่าว</div>
-      <p class="brief" id="pSummary"></p>
-      <p class="orig" id="pOrig" hidden></p>
       <div class="mtlbox" id="pMtl" hidden></div>
+      <div class="label" style="margin-top:12px">สรุปข่าว</div>
+      <p class="brief" id="pSummary"></p>
       <details class="raw"><summary>ข้อมูลดิบ / เนื้อหาต้นทาง</summary><pre id="pRaw"></pre></details>
       <div class="row" style="margin-top:10px">
         <a class="btn sm" id="pLink" target="_blank" rel="noopener">เปิดลิงก์ต้นทาง ↗</a>
@@ -207,16 +205,13 @@ code{font-family:var(--f-mono);font-size:12.5px;background:var(--bg);padding:1px
         <label class="check"><input type="checkbox" id="oCredit" checked> ใส่ที่มาท้ายโพสต์</label>
       </div>
       <div class="row">
-        <button class="btn primary" id="btnWrite" type="button">เขียนด้วย AI</button>
-        <button class="btn" id="btnPrompt" type="button">คัดลอกพรอมต์ไปวางใน Claude</button>
-        <button class="btn" id="btnHooks" type="button">ขอฮุก 5 แบบ</button>
-        <button class="btn ghost" id="btnStop" type="button" hidden>หยุด</button>
+        <button class="btn primary" id="btnPrompt" type="button">คัดลอกพรอมต์</button>
+        <a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">เปิด Claude ↗</a>
       </div>
-      <div class="hint" id="wState" style="margin-top:6px"></div>
-      <div id="hooks" class="chips" style="margin-top:8px"></div>
-      <textarea class="article" id="article" style="margin-top:12px" placeholder="บทความจะขึ้นตรงนี้ หรือวางบทความที่ได้จาก Claude แก้ไขได้เลย"></textarea>
+      <div class="hint" id="wState" style="margin-top:6px">กดคัดลอกพรอมต์ → วางใน Claude → เอาบทความที่ได้กลับมาวางในช่องด้านล่าง</div>
+      <textarea class="article" id="article" style="margin-top:12px" placeholder="วางบทความที่ได้จาก Claude ตรงนี้ แก้ไขได้เลย"></textarea>
       <div class="row" style="margin-top:8px">
-        <button class="btn" id="btnCopy" type="button">คัดลอก</button>
+        <button class="btn" id="btnCopy" type="button">คัดลอกบทความ</button>
         <button class="btn" id="btnSave" type="button">บันทึก</button>
         <button class="btn" id="btnPosted" type="button">ติ๊กว่าโพสต์แล้ว</button>
         <span class="counter" id="count">0 ตัวอักษร</span>
@@ -230,24 +225,19 @@ code{font-family:var(--f-mono);font-size:12.5px;background:var(--bg);padding:1px
     <h2>เพิ่มข่าว</h2>
     <div class="box">
       <h3>จากลิงก์ (X / Reddit / เว็บข่าวไหนก็ได้)</h3>
-      <div class="field">วางลิงก์ได้หลายลิงก์ (คนละบรรทัด) ทั้งโพสต์ X, Reddit หรือหน้าข่าวจากเว็บไหนก็ได้ ระบบจะดึงหัวข้อ ข้อความ ยอดไลก์ เวลาโพสต์ และรูปให้ (อันไหนไม่มีข้อมูลให้ดึงก็ข้ามไป)
-        <textarea id="xUrls" placeholder="https://x.com/username/status/1234567890&#10;https://www.reddit.com/r/…/comments/…&#10;https://เว็บข่าว.com/…"></textarea>
+      <div class="field">วางได้หลายลิงก์ คนละบรรทัด ระบบจะดึงหัวข้อ ข้อความ ยอดไลก์ เวลาโพสต์ และรูปให้ (อันไหนไม่มีข้อมูลก็ข้ามไป)
+        <textarea id="linkInput" placeholder="https://x.com/username/status/1234567890&#10;https://www.reddit.com/r/…/comments/…&#10;https://เว็บข่าว.com/…"></textarea>
       </div>
-      <details><summary class="hint" style="cursor:pointer">ข้อมูลข่าวแบบ JSON (สำหรับงานอัตโนมัติ)</summary>
-        <div class="field" style="margin-top:6px"><textarea id="itemsJson" placeholder='[{"title":"…","url":"https://…","summary":"…","images":["https://…"],"source":"ชื่อแหล่ง","likes":1234,"publishedAt":"2026-10-27T10:00:00Z"}]'></textarea></div>
-      </details>
-      <div class="row"><button class="btn primary" type="button" id="btnXSend">ส่งไปดึงข่าว</button><span class="hint" id="xState">ใช้เวลาราว 1–2 นาที ต้องตั้ง GitHub token ในหน้าตั้งค่าก่อน</span></div>
+      <div class="row"><button class="btn primary" type="button" id="btnLinkSend">ดึงข่าวจากลิงก์</button><span class="hint" id="linkState">ใช้เวลาราว 1–2 นาที</span></div>
     </div>
     <form class="box" id="fManual">
       <h3>เพิ่มเอง (เก็บในเบราว์เซอร์นี้)</h3>
-      <div class="field">วางข่าวทั้งก้อน (ถ้ามี API key จะช่วยแยกข้อมูลให้)<textarea id="mPaste" placeholder="คัดลอกหัวข้อ + เนื้อหาจากหน้าเว็บมาวาง"></textarea></div>
-      <div class="row"><button class="btn sm" type="button" id="btnParse">แยกข้อมูลด้วย AI</button><span class="hint" id="parseState"></span></div>
       <div class="field">หัวข้อข่าว<input id="mTitle" required></div>
       <div class="two">
         <div class="field">หมวดหมู่<select id="mCat"></select></div>
         <div class="field">แหล่งที่มา<input id="mSource" placeholder="เช่น Automaton"></div>
       </div>
-      <div class="field">สรุปสั้น ๆ<textarea id="mSummary"></textarea></div>
+      <div class="field">สรุป / เนื้อหา<textarea id="mSummary"></textarea></div>
       <div class="two">
         <div class="field">ลิงก์ข่าวต้นทาง<input id="mUrl" type="url" placeholder="https://"></div>
         <div class="field">ลิงก์รูป (คั่นด้วยเว้นวรรค)<input id="mImgs" placeholder="https://….jpg"></div>
@@ -261,30 +251,28 @@ code{font-family:var(--f-mono);font-size:12.5px;background:var(--bg);padding:1px
 <dialog id="dSet">
   <form class="dlg" id="fSet">
     <h2>ตั้งค่า</h2>
-    <p class="hint" style="margin:0">ค่าทั้งหมดเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น ไม่ถูกส่งขึ้น repo</p>
     <div class="box">
-      <h3>GitHub (ปุ่มอัปเดต ตั้งเวลา หยุด และดึงโพสต์ X)</h3>
+      <h3>GitHub (ใช้กับปุ่มอัปเดตข่าว / ดึงข่าวจากลิงก์ / ล้างข่าวเก่า)</h3>
       <div class="field">Repo<input id="sRepo" placeholder="owner/repo"></div>
       <div class="field">Personal access token (ขึ้นต้นด้วย github_pat_ หรือ ghp_)<input id="sGh" type="password" autocomplete="off" placeholder="github_pat_…"></div>
       <div class="row"><button class="btn sm" type="button" id="btnTestGh">ทดสอบ token</button><span class="tokmsg" id="ghMsg"></span></div>
-      <ol class="steps">
-        <li>เปิด <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a></li>
-        <li>Repository access: เลือกเฉพาะ repo นี้</li>
-        <li>Permissions: <b>Actions</b> = Read and write, <b>Contents</b> = Read and write, <b>Workflows</b> = Read and write</li>
-        <li>สร้างแล้วคัดลอกมาวางที่ช่องด้านบน</li>
-      </ol>
+      <p class="hint" style="margin:0">สร้างที่ github.com/settings/personal-access-tokens/new · เลือกเฉพาะ repo นี้ · สิทธิ์ Actions และ Contents = Read and write · เก็บในเบราว์เซอร์นี้เท่านั้น</p>
     </div>
     <div class="box">
-      <h3>AI เขียนบทความ (ไม่บังคับ)</h3>
-      <div class="field">Claude API key<input id="sAi" type="password" autocomplete="off" placeholder="sk-ant-…"></div>
+      <h3>ข่าวเก่า</h3>
       <div class="two">
-        <div class="field">โมเดล<select id="sModel"><option value="">— กดโหลดรายชื่อ —</option></select></div>
-        <div class="field" style="justify-content:flex-end"><button class="btn" type="button" id="btnModels">โหลดรายชื่อโมเดล</button></div>
+        <div class="field">เก็บข่าวย้อนหลัง<select id="sKeep"><option value="7">7 วัน</option><option value="14">14 วัน</option><option value="30">30 วัน</option></select></div>
+        <div class="field" style="justify-content:flex-end"><button class="btn" type="button" id="btnClean">ล้างข่าวเก่าตอนนี้</button></div>
       </div>
-      <p class="hint" style="margin:0">สร้าง key ได้ที่ console.anthropic.com · ถ้าไม่ใส่ ใช้ปุ่ม “คัดลอกพรอมต์” ไปวางใน Claude แทนได้ · ถ้าอยากให้ข่าวจากเว็บถูกแปลเป็นไทยตอนดึงอัตโนมัติ ให้ใส่ key เดียวกันเป็น secret ชื่อ <code>ANTHROPIC_API_KEY</code> ใน repo</p>
+      <p class="hint" style="margin:0">ทุกครั้งที่กดอัปเดต ระบบจะลบข่าวที่เก่ากว่านี้ออกให้อัตโนมัติ (เก็บสูงสุด 200 ข่าว) เว็บจะโหลดเร็วขึ้น</p>
+    </div>
+    <div class="box">
+      <h3>สำรองข้อมูล</h3>
+      <p class="hint" style="margin:0">บทความที่เขียน สถานะ และข่าวที่เพิ่มเอง เก็บอยู่ในเบราว์เซอร์นี้ ส่งออกไว้เป็นไฟล์ หรือนำเข้าไปใช้อีกเครื่องได้</p>
+      <div class="row"><button class="btn sm" type="button" id="btnExport">ส่งออก</button><button class="btn sm" type="button" id="btnImport">นำเข้า</button><input type="file" id="importFile" class="file-in" accept="application/json,.json"><span class="hint" id="backupMsg"></span></div>
     </div>
     <div class="row" style="justify-content:flex-end">
-      <button class="btn ghost" type="button" id="btnSetClose">ยกเลิก</button>
+      <button class="btn ghost" type="button" id="btnSetClose">ปิด</button>
       <button class="btn primary" type="submit">บันทึก</button>
     </div>
   </form>
@@ -349,88 +337,87 @@ VTuber หญิงชาวญี่ปุ่น @ mochitaro2s โพสต์�
 
 ถ้าจะขี้เกียจขนาดนี้ พิมพ์ชื่อเรื่องเปล่า ๆ ยังดูดีกว่านะ 555`;
 
-/* ---------- local storage ---------- */
+
+/* ---------- storage ---------- */
 const ls = {
   get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch{ return d; } },
   set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch{} }
 };
 let settings = ls.get("od.settings",{});
-let state = ls.get("od.state",{});      // id -> {status, article, hidden, postedAt}
+let state = ls.get("od.state",{});      // id -> {status, article, hidden, postedAt, mtlTitle, mtlSummary}
 let localItems = ls.get("od.local",[]);
-let remote = [], news = [], selId = null, filterCat = "", shown = PAGE, ctl = null, wf = null, polling = null;
+let remote = [], news = [], selId = null, filterCat = "", shown = PAGE, polling = null;
 
-function guessRepo(){ const h=location.hostname; if(h.endsWith(".github.io")){ const owner=h.split(".")[0]; const seg=location.pathname.split("/").filter(Boolean)[0]; return owner+"/"+(seg&&!seg.includes(".")?seg:h); } return ""; }
+function guessRepo(){ const h=location.hostname; if(h.endsWith(".github.io")){ const owner=h.split(".")[0]; const seg=location.pathname.split("/").filter(Boolean)[0]; return owner+"/"+(seg&&!seg.includes(".")?seg:h); } return "ppipattanapong/otaku-desk"; }
 const repo = () => (settings.repo || guessRepo()).trim();
+const keepDays = () => +(settings.keep || 14);
 
-function toast(m){ const t=$("#toast"); t.textContent=m; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true,2600); }
+function toast(m){ const t=$("#toast"); t.textContent=m; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true,2800); }
 function banner(m){ const b=$("#banner"); b.hidden=!m; b.textContent=m||""; }
 function esc(s){ return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 function hash(s){ let h=2166136261; for(const c of s){ h^=c.codePointAt(0); h=Math.imul(h,16777619); } return (h>>>0).toString(36); }
-function ago(ms){ if(!ms) return ""; const m=Math.round((Date.now()-ms)/60000); if(m<1) return "เมื่อกี้"; if(m<60) return m+" นาทีที่แล้ว"; const h=Math.round(m/60); if(h<48) return h+" ชม.ที่แล้ว"; return Math.round(h/24)+" วันที่แล้ว"; }
-function fmtTime(iso){ try{ return new Date(iso).toLocaleString("th-TH",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Bangkok"}); }catch{ return iso; } }
 function toMs(v){ if(!v) return 0; if(typeof v==="number") return v; const t=Date.parse(v); return isNaN(t)?0:t; }
+function ago(ms){ if(!ms) return ""; const m=Math.round((Date.now()-ms)/60000); if(m<1) return "เมื่อกี้"; if(m<60) return m+" นาทีที่แล้ว"; const h=Math.round(m/60); if(h<48) return h+" ชม.ที่แล้ว"; return Math.round(h/24)+" วันที่แล้ว"; }
+function fmtTime(v){ const ms=toMs(v); if(!ms) return "—"; try{ return new Date(ms).toLocaleString("th-TH",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Bangkok"}); }catch{ return ""; } }
 function fmtShort(v){ const ms=toMs(v); if(!ms) return "—"; try{ return new Date(ms).toLocaleString("th-TH",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Bangkok"})+" น."; }catch{ return ""; } }
 const postedAt = n => toMs(n.publishedAt);
 const fetchedAt = n => toMs(n.fetchedAt||n.createdAt);
+const originOf = n => n.origin==="x"?"x":(n.origin==="manual"?"manual":"web");
 const isThai = s => /[฀-๿]/.test(s||"");
-const mtlOf = n => ({t:n.mtlTitle||st(n.id).mtlTitle||"", s:n.mtlSummary||st(n.id).mtlSummary||""});
-function listTitle(n){ const m=mtlOf(n); if(isThai(n.title)||!m.t) return `<h3>${esc(n.title)}</h3>`; return `<h3><span class="mtl" title="แปลคร่าวๆ ด้วยเครื่อง">MTL</span>${esc(m.t)}</h3><div class="otitle">${esc(n.title)}</div>`; }
-async function gtx(t){ const r=await fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=th&dt=t",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},body:"q="+encodeURIComponent(String(t).slice(0,1500))}); if(!r.ok) throw new Error(r.status); const j=await r.json(); return (j[0]||[]).map(s=>s[0]||"").join(""); }
-function renderMtl(n){ const box=$("#pMtl"); const m=mtlOf(n);
-  if(isThai(n.title)){ box.hidden=true; return; }
-  box.hidden=false;
-  box.innerHTML = m.t ? `<div class="label">แปลคร่าวๆ <span class="mtl">MTL</span></div><p style="margin:4px 0;font-weight:600">${esc(m.t)}</p>${m.s?`<p class="brief" style="margin:0">${esc(m.s)}</p>`:""}<p class="hint" style="margin:6px 0 0">แปลอัตโนมัติด้วย Google Translate ใช้ดูคร่าวๆ เท่านั้น</p>`
-    : `<div class="row"><button class="btn sm" type="button" id="btnMtl">แปลคร่าวๆ (ฟรี)</button><span class="hint">ข่าวนี้ยังไม่ได้แปล</span></div>`;
-}
-const originOf = n => n.origin==="x"?"x":(n.origin||"web");
 const STATUS_TH={new:"รอเขียน",written:"เขียนแล้ว",posted:"โพสต์แล้ว"};
 const st = id => state[id] || {};
 function setState(id, patch){ state[id]={...st(id),...patch,updatedAt:Date.now()}; ls.set("od.state",state); }
-function b64enc(s){ const b=new TextEncoder().encode(s); let o=""; for(let i=0;i<b.length;i+=0x8000) o+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000)); return btoa(o); }
-function b64dec(s){ const bin=atob(s.replace(/\s/g,"")); return new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0))); }
+const statusOf = n => st(n.id).status || "new";
+const mtlOf = n => ({t:n.mtlTitle||st(n.id).mtlTitle||"", s:n.mtlSummary||st(n.id).mtlSummary||""});
+async function copyText(t){ try{ await navigator.clipboard.writeText(t); return true; }catch{ const ta=document.createElement("textarea"); ta.value=t; document.body.append(ta); ta.select(); let ok=false; try{ ok=document.execCommand("copy"); }catch{} ta.remove(); return ok; } }
 
 /* ---------- data ---------- */
-function merge(){
-  news=[...localItems, ...remote].filter(n=>!st(n.id).hidden);
-  render();
-}
+function merge(){ news=[...localItems, ...remote].filter(n=>!st(n.id).hidden); render(); }
 async function loadNews(fresh){
   let data=null, meta=null;
-  try{
-    if(fresh && repo()){
+  if(fresh){
+    try{
       const h={Accept:"application/vnd.github.raw+json"}; if(settings.gh) h.Authorization="Bearer "+settings.gh;
       const [a,b]=await Promise.all([fetch(`${GH}/repos/${repo()}/contents/data/news.json?ref=main&t=${Date.now()}`,{headers:h}),fetch(`${GH}/repos/${repo()}/contents/data/meta.json?ref=main&t=${Date.now()}`,{headers:h})]);
       if(a.ok) data=await a.json(); if(b.ok) meta=await b.json();
-    }
-  }catch{}
-  if(!data){ try{ const r=await fetch("data/news.json?t="+Date.now()); data=await r.json(); }catch{ data=[]; } }
-  if(!meta){ try{ const r=await fetch("data/meta.json?t="+Date.now()); meta=await r.json(); }catch{} }
+    }catch{}
+  }
+  if(!data){ try{ data=await fetch("data/news.json?t="+Date.now()).then(r=>r.json()); }catch{ data=[]; } }
+  if(!meta){ try{ meta=await fetch("data/meta.json?t="+Date.now()).then(r=>r.json()); }catch{} }
   remote=Array.isArray(data)?data:[];
-  if(meta?.updatedAt){ const lu=$("#lastUpdate"); lu.textContent=fmtTime(meta.updatedAt)+(meta.added!=null?` · ใหม่ ${meta.added} ข่าว`:"")+(meta.errors?.length?` · ดึงไม่ได้ ${meta.errors.length} รายการ`:""); lu.title=(meta.errors||[]).join("\n"); }
+  showMeta(meta);
   merge();
+}
+function showMeta(meta){
+  if(!meta?.updatedAt) return;
+  const lu=$("#lastUpdate");
+  const bits=[fmtTime(meta.updatedAt)];
+  if(meta.added!=null) bits.push(`ใหม่ ${meta.added} ข่าว`);
+  if(meta.removed) bits.push(`ลบข่าวเก่า ${meta.removed}`);
+  if(meta.errors?.length) bits.push(`ดึงไม่ได้ ${meta.errors.length} รายการ`);
+  lu.textContent=bits.join(" · "); lu.title=(meta.errors||[]).join("\n");
 }
 
 /* ---------- render ---------- */
 function renderCats(){ $("#cats").innerHTML=["",...CATS].map(c=>`<button type="button" class="chip" data-cat="${c}" aria-pressed="${filterCat===c}">${c||"ทุกหมวด"}</button>`).join(""); }
-const statusOf = n => st(n.id).status || "new";
 function thumbHtml(n){
   const img=(n.images||[])[0];
   const x=n.origin==="x"?`<span class="badge">X</span>`:"";
   if(img) return `<span class="thumb"><img loading="lazy" referrerpolicy="no-referrer" src="${esc(img)}" alt="" onerror="this.remove()">${x}</span>`;
   return `<span class="thumb">${n.origin==="x"?"X":esc((n.source||"?").slice(0,2).toUpperCase())}</span>`;
 }
+function listTitle(n){ const m=mtlOf(n); if(isThai(n.title)||!m.t) return `<h3>${esc(n.title)}</h3>`; return `<h3><span class="mtl" title="แปลคร่าวๆ ด้วยเครื่อง">MTL</span>${esc(m.t)}</h3><div class="otitle">${esc(n.title)}</div>`; }
 function render(){
-  const q=$("#q").value.trim().toLowerCase(), fs=$("#fStatus").value, fo=$("#fOrigin").value;
+  const q=$("#q").value.trim().toLowerCase(), fs=$("#fStatus").value, fo=$("#fOrigin").value, sort=$("#fSort").value;
   $("#sAll").textContent=news.length;
   $("#sNew").textContent=news.filter(n=>statusOf(n)==="new").length;
   $("#sWritten").textContent=news.filter(n=>statusOf(n)==="written").length;
   $("#sPosted").textContent=news.filter(n=>statusOf(n)==="posted").length;
-  const sort=$("#fSort").value;
-  const list=news.filter(n=>(!filterCat||n.category===filterCat)&&(!fs||statusOf(n)===fs)&&(!fo||originOf(n)===fo)&&(!q||`${n.title} ${n.summary} ${n.source} ${n.titleOriginal||""} ${mtlOf(n).t}`.toLowerCase().includes(q)));
+  const list=news.filter(n=>(!filterCat||n.category===filterCat)&&(!fs||statusOf(n)===fs)&&(!fo||originOf(n)===fo)&&(!q||`${n.title} ${n.summary} ${n.source} ${mtlOf(n).t}`.toLowerCase().includes(q)));
   const key = sort==="posted" ? (n=>postedAt(n)||fetchedAt(n)) : sort==="likes" ? (n=>+n.likes||0) : (n=>fetchedAt(n));
   list.sort((a,b)=>key(b)-key(a) || fetchedAt(b)-fetchedAt(a));
   const feed=$("#feed");
-  if(!news.length) feed.innerHTML=`<div class="empty">ยังไม่มีข่าว<br><span class="hint">กด “อัปเดตข่าวตอนนี้” หรือ “+ เพิ่มข่าว”</span></div>`;
+  if(!news.length) feed.innerHTML=`<div class="empty">ยังไม่มีข่าว<br><span class="hint">กด “อัปเดตข่าว” หรือ “+ เพิ่มข่าว”</span></div>`;
   else if(!list.length) feed.innerHTML=`<div class="empty">ไม่มีข่าวที่ตรงกับตัวกรอง</div>`;
   else feed.innerHTML=list.slice(0,shown).map(n=>{ const s=statusOf(n); return `<button type="button" class="item" data-id="${n.id}" aria-current="${n.id===selId}">
       ${thumbHtml(n)}
@@ -450,107 +437,93 @@ function renderPad(){
   $("#pSrc").textContent=[n.source, n.likes?`♥ ${Number(n.likes).toLocaleString()}`:""].filter(Boolean).join(" · ");
   $("#pTitle").textContent=n.title;
   $("#pTimes").innerHTML=`<span>โพสต์เมื่อ <b>${postedAt(n)?esc(fmtTime(postedAt(n))):"ไม่ทราบ"}</b>${postedAt(n)?` (${ago(postedAt(n))})`:""}</span><span>ดึงมาเมื่อ <b>${esc(fmtTime(fetchedAt(n)))}</b> (${ago(fetchedAt(n))})</span>`;
-  $("#pSummary").textContent=n.summary||"—";
-  const o=$("#pOrig"); o.hidden=!n.titleOriginal; o.textContent=n.titleOriginal?("ต้นฉบับ: "+n.titleOriginal):"";
-  renderMtl(n);
-  $("#pRaw").textContent=n.details||"(ไม่มีเนื้อหาเต็ม)";
   const imgs=n.images||[];
   const g=$("#pImgs"); g.className="gallery"+(imgs.length===1?" one":"");
   g.innerHTML=imgs.map((u,i)=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" title="เปิดรูปเต็ม"><img loading="lazy" referrerpolicy="no-referrer" src="${esc(u)}" alt="รูปประกอบข่าว ${i+1}" onerror="this.parentNode.remove()"></a>`).join("");
   $("#pImgTools").hidden=!imgs.length; $("#pImgCount").textContent=imgs.length?`รูป ${imgs.length} รูป · แตะรูปเพื่อเปิดเต็มแล้วบันทึก`:"";
+  renderMtl(n);
+  $("#pSummary").textContent=n.summary||"—";
+  $("#pRaw").textContent=n.details||"(ไม่มีเนื้อหาเต็ม)";
   const l=$("#pLink"); if(n.url){ l.href=n.url; l.hidden=false; } else l.hidden=true;
   $("#btnHide").textContent=n.origin==="manual"?"ลบข่าวนี้":"ซ่อนข่าวนี้";
   $("#btnPosted").textContent=s==="posted"?"ยกเลิกสถานะโพสต์":"ติ๊กว่าโพสต์แล้ว";
-  if(padShownId!==n.id){ padShownId=n.id; $("#article").value=st(n.id).article||""; $("#hooks").innerHTML=""; $("#wState").textContent=""; updateCount(); }
+  if(padShownId!==n.id){ padShownId=n.id; $("#article").value=st(n.id).article||""; updateCount(); }
+}
+function renderMtl(n){
+  const box=$("#pMtl"), m=mtlOf(n);
+  if(isThai(n.title)){ box.hidden=true; return; }
+  box.hidden=false;
+  box.innerHTML = m.t ? `<div class="label">แปลคร่าวๆ <span class="mtl">MTL</span></div><p style="margin:4px 0;font-weight:600">${esc(m.t)}</p>${m.s?`<p class="brief" style="margin:0">${esc(m.s)}</p>`:""}<p class="hint" style="margin:6px 0 0">แปลอัตโนมัติด้วย Google Translate ใช้ดูคร่าวๆ เท่านั้น</p>`
+    : `<div class="row"><button class="btn sm" type="button" id="btnMtl">แปลคร่าวๆ (ฟรี)</button><span class="hint">ข่าวนี้ยังไม่ได้แปล</span></div>`;
 }
 function updateCount(){ $("#count").textContent=$("#article").value.length+" ตัวอักษร"; }
+async function gtx(t){ const r=await fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=th&dt=t",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},body:"q="+encodeURIComponent(String(t).slice(0,1500))}); if(!r.ok) throw new Error(r.status); const j=await r.json(); return (j[0]||[]).map(s=>s[0]||"").join(""); }
 
-/* ---------- GitHub ---------- */
+/* ---------- GitHub (manual runs only) ---------- */
 async function gh(path, opts={}){
   const headers={Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"};
   if(settings.gh && !opts.noAuth) headers.Authorization="Bearer "+settings.gh;
   if(opts.body) headers["Content-Type"]="application/json";
-  const {noAuth, ...fo}=opts;
+  const {noAuth,...fo}=opts;
   const r=await fetch(GH+path,{...fo,headers});
   if(!r.ok){ let m=""; try{ m=(await r.json()).message; }catch{} const e=new Error(m||("HTTP "+r.status)); e.status=r.status; throw e; }
   return r.status===204?null:r.json();
 }
 function ghErr(e){
   if(!settings.gh) return "ต้องใส่ GitHub token ในหน้าตั้งค่าก่อน";
-  if(e.status===401) return "GitHub token ไม่ถูกต้องหรือหมดอายุ — วาง token ที่ขึ้นต้นด้วย github_pat_ ใหม่ในหน้าตั้งค่า";
-  if(e.status===403) return "token ไม่มีสิทธิ์พอ (ต้องมี Actions / Contents / Workflows แบบ Read and write)";
+  if(e.status===401) return "GitHub token ไม่ถูกต้องหรือหมดอายุ — วาง token ใหม่ในหน้าตั้งค่า";
+  if(e.status===403) return "token ไม่มีสิทธิ์พอ (ต้องมี Actions และ Contents แบบ Read and write)";
   if(e.status===404) return "ไม่พบ repo หรือ workflow — ตรวจชื่อ repo ในหน้าตั้งค่า";
-  if(e.status===422) return "GitHub ไม่รับคำสั่ง ("+e.message+")";
   return "ติดต่อ GitHub ไม่สำเร็จ ("+e.message+")";
-}
-function cronToLocal(c){ const m=c.match(/^(\d+)\s+(\d+)\s/); if(!m) return null; const h=(+m[2]+7)%24; return String(h).padStart(2,"0")+":"+String(m[1]).padStart(2,"0"); }
-async function loadStatus(){
-  if(!repo()){ $("#autoState").textContent="ไม่ทราบ repo — ตั้งค่าในหน้าตั้งค่า"; return; }
-  try{
-    let noAuth=false;
-    if(settings.gh){
-      try{ await gh(`/repos/${repo()}`); banner(""); }
-      catch(e){ if(e.status===401){ noAuth=true; banner("GitHub token ที่บันทึกไว้ใช้ไม่ได้ (Bad credentials) — กด “ตั้งค่า” แล้ววาง token ที่ขึ้นต้นด้วย github_pat_ ใหม่ ปุ่มอัปเดต/ตั้งเวลา/หยุด จะใช้ได้หลังแก้"); } }
-    }
-    const o={noAuth};
-    const [w, runs, file]=await Promise.all([
-      gh(`/repos/${repo()}/actions/workflows/${WF}`,o),
-      gh(`/repos/${repo()}/actions/workflows/${WF}/runs?per_page=1`,o),
-      gh(`/repos/${repo()}/contents/.github/workflows/${WF}?ref=main`,o).catch(()=>null)
-    ]);
-    wf={...w, file};
-    const on=w.state==="active";
-    $("#autoDot").className="dot "+(on?"on":"off");
-    $("#autoState").textContent=on?"เปิดอยู่":"หยุดอยู่";
-    $("#btnToggle").textContent=on?"หยุดอัตโนมัติ":"เปิดอัตโนมัติ";
-    if(file){ const txt=b64dec(file.content); const m=txt.match(/cron:\s*'([^']+)'/); const t=m&&cronToLocal(m[1]); if(t && document.activeElement!==$("#autoTime")) $("#autoTime").value=t; }
-    showRun(runs.workflow_runs?.[0]);
-  }catch(e){ $("#autoState").textContent="เช็กสถานะไม่ได้"; $("#runState").textContent=e.status===403&&!settings.gh?"(GitHub จำกัดการเรียก ลองใหม่ภายหลัง)":""; }
 }
 function showRun(r){
   const el=$("#runState");
-  if(!r){ el.textContent=""; return; }
+  if(!r){ el.textContent=""; return false; }
   const live=r.status!=="completed";
-  const how=r.event==="schedule"?"ตามเวลา":"กดเอง";
-  el.innerHTML=live?`<span class="dot run"></span>กำลังดึงข่าว (${how}) <a href="${esc(r.html_url)}" target="_blank" rel="noopener">ดูความคืบหน้า</a>`
-    :`รอบล่าสุด (${how}): <b style="color:var(--${r.conclusion==="success"?"ok":"bad"})">${r.conclusion==="success"?"สำเร็จ":"ไม่สำเร็จ"}</b> · ${ago(Date.parse(r.updated_at))} <a href="${esc(r.html_url)}" target="_blank" rel="noopener">รายละเอียด</a>`;
+  el.innerHTML=live?`<span class="dot run"></span>กำลังดึงข่าว… <a href="${esc(r.html_url)}" target="_blank" rel="noopener">ดูความคืบหน้า</a>`
+    :`รอบล่าสุด: <b style="color:var(--${r.conclusion==="success"?"ok":"bad"})">${r.conclusion==="success"?"สำเร็จ":"ไม่สำเร็จ"}</b> · ${ago(Date.parse(r.updated_at))} <a href="${esc(r.html_url)}" target="_blank" rel="noopener">รายละเอียด</a>`;
   return live;
 }
-async function dispatch(xUrls, itemsJson){
-  const inputs={x_urls:xUrls||""}; if(itemsJson) inputs.items_json=itemsJson;
-  await gh(`/repos/${repo()}/actions/workflows/${WF}/dispatches`,{method:"POST",body:JSON.stringify({ref:"main",inputs})});
+async function loadRun(){
+  try{ const runs=await gh(`/repos/${repo()}/actions/workflows/${WF}/runs?per_page=1`,{noAuth:!settings.gh}); if(showRun(runs.workflow_runs?.[0])) startPolling(); }catch{}
+}
+function busy(on){ ["#btnUpdate","#btnLinkSend","#btnClean"].forEach(s=>$(s).disabled=on); }
+async function dispatch(mode, links=""){
+  if(!settings.gh){ toast("ใส่ GitHub token ในหน้าตั้งค่าก่อน"); openSettings(); throw new Error("no_token"); }
+  busy(true);
+  try{ await gh(`/repos/${repo()}/actions/workflows/${WF}/dispatches`,{method:"POST",body:JSON.stringify({ref:"main",inputs:{mode,links,keep_days:String(keepDays())}})}); }
+  catch(e){ busy(false); throw e; }
   startPolling();
 }
 function startPolling(){
   clearInterval(polling);
   const started=Date.now(); let seenLive=false;
-  $("#runState").innerHTML=`<span class="dot run"></span>ส่งคำสั่งแล้ว กำลังเริ่ม…`;
+  if(!$("#runState").textContent.includes("กำลัง")) $("#runState").innerHTML=`<span class="dot run"></span>ส่งคำสั่งแล้ว กำลังเริ่ม…`;
   polling=setInterval(async()=>{
     try{
-      const runs=await gh(`/repos/${repo()}/actions/workflows/${WF}/runs?per_page=1`);
-      const r=runs.workflow_runs?.[0];
-      const live=showRun(r);
+      const runs=await gh(`/repos/${repo()}/actions/workflows/${WF}/runs?per_page=1`,{noAuth:!settings.gh});
+      const r=runs.workflow_runs?.[0]; const live=showRun(r);
       if(live) seenLive=true;
       if(!live && r && (seenLive || Date.parse(r.created_at)>started-60000)){
-        clearInterval(polling); polling=null;
+        clearInterval(polling); polling=null; busy(false);
         await loadNews(true);
         toast(r.conclusion==="success"?"อัปเดตข่าวแล้ว":"ดึงข่าวไม่สำเร็จ ดูรายละเอียดที่ลิงก์");
-        $("#btnUpdate").disabled=false; $("#btnXSend").disabled=false;
       }
-    }catch(e){}
-    if(Date.now()-started>10*60000){ clearInterval(polling); polling=null; $("#btnUpdate").disabled=false; $("#btnXSend").disabled=false; }
+    }catch{}
+    if(Date.now()-started>12*60000){ clearInterval(polling); polling=null; busy(false); }
   },8000);
 }
 
-/* ---------- AI ---------- */
+/* ---------- writing prompt (free: paste into Claude) ---------- */
 function brief(n){
-  return `หัวข้อ: ${n.title}${n.titleOriginal?`\nหัวข้อต้นฉบับ: ${n.titleOriginal}`:""}
-${mtlOf(n).t?`คำแปลคร่าวๆ (MTL): ${mtlOf(n).t}\n${mtlOf(n).s?`สรุปแปลคร่าวๆ: ${mtlOf(n).s}\n`:""}`:""}หมวด: ${n.category}
+  const m=mtlOf(n);
+  return `หัวข้อ: ${n.title}
+${m.t?`คำแปลคร่าวๆ (MTL): ${m.t}\n`:""}${m.s?`สรุปแปลคร่าวๆ: ${m.s}\n`:""}หมวด: ${n.category}
 แหล่งที่มา: ${n.source||"-"}
 ลิงก์: ${n.url||"-"}
 ${postedAt(n)?`โพสต์เมื่อ: ${fmtTime(postedAt(n))} (เวลาไทย)\n`:""}${n.likes?`ยอดไลก์: ${n.likes}\n`:""}${(n.images||[]).length?`มีรูปประกอบ ${n.images.length} รูป\n`:""}สรุป: ${n.summary||"-"}
 ข้อมูลต้นทาง:
-${(n.details||"-").slice(0,20000)}`;
+${(n.details||"-").slice(0,6000)}`;
 }
 function buildPrompt(n){
   const len={short:"ประมาณ 80–120 คำ 3 ย่อหน้า",mid:"ประมาณ 150–200 คำ 4–5 ย่อหน้า",long:"ประมาณ 250–320 คำ 5–7 ย่อหน้า"}[$("#oLen").value];
@@ -572,206 +545,114 @@ ${note?"- โน้ตจากแอดมิน: "+note+"\n":""}- ตอบเ
 ข้อมูลข่าว:
 ${brief(n)}`;
 }
-function aiHeaders(){ return {"x-api-key":settings.ai,"anthropic-version":"2023-06-01","content-type":"application/json","anthropic-dangerous-direct-browser-access":"true"}; }
-async function claude(prompt,{onText,signal,maxTokens=2000}={}){
-  if(!settings.ai) throw new Error("no_key");
-  if(!settings.model) throw new Error("no_model");
-  const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",signal,headers:aiHeaders(),body:JSON.stringify({model:settings.model,max_tokens:maxTokens,stream:!!onText,messages:[{role:"user",content:prompt}]})});
-  if(!r.ok){ let m=""; try{ m=(await r.json()).error?.message; }catch{} throw new Error(m||("HTTP "+r.status)); }
-  if(!onText){ const j=await r.json(); return (j.content||[]).map(c=>c.text||"").join(""); }
-  const rd=r.body.getReader(), dec=new TextDecoder(); let buf="", text="";
-  for(;;){
-    const {value,done}=await rd.read(); if(done) break;
-    buf+=dec.decode(value,{stream:true});
-    let i; while((i=buf.indexOf("\n"))>=0){ const line=buf.slice(0,i).trim(); buf=buf.slice(i+1);
-      if(!line.startsWith("data:")) continue;
-      try{ const ev=JSON.parse(line.slice(5)); if(ev.type==="content_block_delta"&&ev.delta?.text){ text+=ev.delta.text; onText(text); } if(ev.type==="error") throw new Error(ev.error?.message||"error"); }catch(e){ if(e.message&&!/JSON/.test(e.message)) throw e; }
-    }
-  }
-  return text;
-}
-function aiErr(e){ if(e.name==="AbortError") return "หยุดแล้ว"; if(e.message==="no_key") return "ยังไม่ได้ใส่ Claude API key — ใส่ในหน้าตั้งค่า หรือใช้ปุ่ม “คัดลอกพรอมต์”"; if(e.message==="no_model") return "ยังไม่ได้เลือกโมเดลในหน้าตั้งค่า"; return "AI ทำงานไม่สำเร็จ: "+e.message; }
-async function write(){
-  const n=news.find(x=>x.id===selId); if(!n) return;
-  if(!settings.ai){ toast("ยังไม่มี API key — ใช้ “คัดลอกพรอมต์” แทนได้"); openSettings(); return; }
-  ctl=new AbortController(); $("#btnStop").hidden=false; $("#btnWrite").disabled=true;
-  const box=$("#article"); $("#wState").textContent="กำลังเขียน …";
-  try{
-    const text=await claude(buildPrompt(n),{signal:ctl.signal,onText:t=>{ box.value=t; updateCount(); }});
-    box.value=text.trim(); updateCount();
-    setState(n.id,{article:box.value,status:statusOf(n)==="posted"?"posted":"written"}); render();
-    $("#wState").textContent="เขียนเสร็จและบันทึกแล้ว — ตรวจข้อเท็จจริงกับต้นทางก่อนโพสต์";
-  }catch(e){ $("#wState").textContent=aiErr(e); }
-  finally{ $("#btnStop").hidden=true; $("#btnWrite").disabled=false; ctl=null; }
-}
-async function copyText(t){ try{ await navigator.clipboard.writeText(t); return true; }catch{ const ta=document.createElement("textarea"); ta.value=t; document.body.append(ta); ta.select(); let ok=false; try{ ok=document.execCommand("copy"); }catch{} ta.remove(); return ok; } }
-async function hooks(){
-  const n=news.find(x=>x.id===selId); if(!n) return;
-  const p=`คิด "ฮุก" บรรทัดแรกของโพสต์เพจข่าวโอตาคุไทย 5 แบบ สำหรับข่าวนี้ แต่ละอันสั้น 2–8 คำ กวน ๆ ชวนคลิก ไม่มีอีโมจิ แบบเดียวกับ "หนีไป! นี่คือกับดัก!!!", "แค่เห็น ยังอายแทน!", "ไว้หลอกลูกหลาน"
-ตอบเป็น JSON array ของ string เท่านั้น
-
-ข่าว: ${n.title}
-${n.summary||""}`;
-  if(!settings.ai){ if(await copyText(p)) toast("คัดลอกพรอมต์ขอฮุกแล้ว ไปวางใน Claude ได้เลย"); return; }
-  $("#btnHooks").disabled=true; $("#hooks").innerHTML=`<span class="hint">กำลังคิดฮุก …</span>`;
-  try{
-    const t=await claude(p,{maxTokens:400}); const arr=JSON.parse(t.slice(t.indexOf("["),t.lastIndexOf("]")+1));
-    $("#hooks").innerHTML=arr.map(h=>`<button type="button" class="chip" data-hook="${esc(h)}">${esc(h)}</button>`).join("")+`<span class="hint" style="align-self:center">แตะเพื่อใช้เป็นบรรทัดแรก</span>`;
-  }catch(e){ $("#hooks").innerHTML=`<span class="hint">${esc(aiErr(e))}</span>`; }
-  finally{ $("#btnHooks").disabled=false; }
-}
-function useHook(h){ const box=$("#article"); const lines=box.value.split("\n"); if(lines.length>1&&lines[0].trim().length<=40&&lines[1].trim()==="") lines[0]=h; else lines.unshift(h,""); box.value=lines.join("\n"); updateCount(); }
 
 /* ---------- settings ---------- */
 function openSettings(){
-  $("#sRepo").value=repo(); $("#sGh").value=settings.gh||""; $("#sAi").value=settings.ai||"";
-  const sel=$("#sModel"); if(settings.model && ![...sel.options].some(o=>o.value===settings.model)) sel.add(new Option(settings.model,settings.model)); sel.value=settings.model||"";
+  $("#sRepo").value=repo(); $("#sGh").value=settings.gh||""; $("#sKeep").value=String(keepDays()); $("#ghMsg").textContent=""; $("#backupMsg").textContent="";
   $("#dSet").showModal();
 }
-async function loadModels(){
-  const key=$("#sAi").value.trim(); if(!key){ toast("ใส่ API key ก่อน"); return; }
-  const b=$("#btnModels"); b.disabled=true; b.textContent="กำลังโหลด…";
-  try{
-    const r=await fetch("https://api.anthropic.com/v1/models?limit=100",{headers:{...aiHeaders(),"x-api-key":key}});
-    if(!r.ok) throw new Error((await r.json()).error?.message||r.status);
-    const ids=(await r.json()).data.map(m=>m.id);
-    const sel=$("#sModel"); sel.innerHTML=ids.map(i=>`<option value="${esc(i)}">${esc(i)}</option>`).join("");
-    sel.value=settings.model&&ids.includes(settings.model)?settings.model:(ids.find(i=>/sonnet/.test(i))||ids[0]);
-    toast("โหลดโมเดลแล้ว "+ids.length+" ตัว");
-  }catch(e){ toast("โหลดไม่สำเร็จ: "+e.message); }
-  finally{ b.disabled=false; b.textContent="โหลดรายชื่อโมเดล"; }
+function tokenProblem(t){
+  if(!t) return "";
+  if(/github\.com|https?:|\//.test(t)) return "นี่คือลิงก์ ไม่ใช่ token — ให้คัดลอกค่าที่ขึ้นต้นด้วย github_pat_";
+  if(!/^(github_pat_|ghp_|gho_)[A-Za-z0-9_]{20,}$/.test(t)) return "รูปแบบ token ไม่ถูกต้อง (ต้องขึ้นต้นด้วย github_pat_ หรือ ghp_ และไม่มีเว้นวรรค)";
+  return "";
+}
+async function testToken(t, r){
+  const H={Accept:"application/vnd.github+json",Authorization:"Bearer "+t};
+  const res=await fetch(`${GH}/repos/${r}`,{headers:H});
+  if(res.status===401) return [false,"GitHub ไม่รับ token นี้ — token อาจผิดหรือหมดอายุ"];
+  if(res.status===404) return [false,"token ใช้ได้ แต่มองไม่เห็น repo นี้ — ตอนสร้าง token ต้องเลือก repo "+r];
+  if(!res.ok) return [false,"ทดสอบไม่ผ่าน (HTTP "+res.status+")"];
+  const w=await fetch(`${GH}/repos/${r}/actions/workflows/${WF}`,{headers:H});
+  if(w.status===403) return [false,"token ไม่มีสิทธิ์ Actions — ตั้ง Actions และ Contents เป็น Read and write"];
+  return [true,"token ใช้ได้ ✓"];
 }
 
 /* ---------- events ---------- */
+$("#brandLink").onclick=e=>{ e.preventDefault(); location.reload(); };
 $("#feed").addEventListener("click",e=>{ const b=e.target.closest(".item"); if(!b) return; selId=b.dataset.id; render(); if(innerWidth<=920) $("#pad").scrollIntoView({behavior:"smooth",block:"start"}); });
 $("#cats").addEventListener("click",e=>{ const b=e.target.closest(".chip"); if(!b) return; filterCat=b.dataset.cat; shown=PAGE; renderCats(); render(); });
 ["#q","#fStatus","#fOrigin","#fSort"].forEach(s=>$(s).addEventListener("input",()=>{ shown=PAGE; render(); }));
 $("#btnMore").onclick=()=>{ shown+=PAGE; render(); };
-$("#brandLink").onclick=e=>{ e.preventDefault(); location.reload(); };
-$("#pMtl").addEventListener("click",async e=>{ const b=e.target.closest("#btnMtl"); if(!b) return; const n=news.find(x=>x.id===selId); if(!n) return; b.disabled=true; b.textContent="กำลังแปล…";
-  try{ const t=await gtx(n.title); const s=n.summary?await gtx(n.summary):""; setState(n.id,{mtlTitle:t,mtlSummary:s}); render(); }
-  catch{ toast("แปลไม่สำเร็จ ลองใหม่อีกครั้ง"); b.disabled=false; b.textContent="แปลคร่าวๆ (ฟรี)"; } });
 
-$("#btnUpdate").onclick=async()=>{
-  if(!settings.gh){ toast("ใส่ GitHub token ในหน้าตั้งค่าก่อน"); openSettings(); return; }
-  const b=$("#btnUpdate"); b.disabled=true;
-  try{ await dispatch(""); toast("สั่งอัปเดตแล้ว ใช้เวลาราว 1–2 นาที"); }catch(e){ toast(ghErr(e)); b.disabled=false; }
-};
-$("#btnToggle").onclick=async()=>{
-  if(!settings.gh){ toast("ใส่ GitHub token ในหน้าตั้งค่าก่อน"); openSettings(); return; }
-  const on=wf?.state==="active";
-  try{ await gh(`/repos/${repo()}/actions/workflows/${WF}/${on?"disable":"enable"}`,{method:"PUT"}); toast(on?"หยุดอัปเดตอัตโนมัติแล้ว":"เปิดอัปเดตอัตโนมัติแล้ว"); loadStatus(); }catch(e){ toast(ghErr(e)); }
-};
-$("#btnSaveTime").onclick=async()=>{
-  if(!settings.gh){ toast("ใส่ GitHub token ในหน้าตั้งค่าก่อน"); openSettings(); return; }
-  const [hh,mm]=$("#autoTime").value.split(":").map(Number); if(isNaN(hh)) return;
-  const utc=(hh-7+24)%24, cron=`${mm} ${utc} * * *`;
-  const label=`${String(hh).padStart(2,"0")}:${String(mm).padStart(2,"0")}`;
-  try{
-    const f=await gh(`/repos/${repo()}/contents/.github/workflows/${WF}?ref=main`);
-    const txt=b64dec(f.content);
-    const next=txt.replace(/- cron:\s*'[^']*'.*$/m,`- cron: '${cron}'   # ${label} Asia/Bangkok`);
-    if(next===txt){ toast("เวลาเดิมอยู่แล้ว"); return; }
-    await gh(`/repos/${repo()}/contents/.github/workflows/${WF}`,{method:"PUT",body:JSON.stringify({message:`Set daily update to ${label} (Bangkok)`,content:b64enc(next),sha:f.sha,branch:"main"})});
-    toast("ตั้งเวลาอัปเดตทุกวัน "+label+" น. แล้ว"); loadStatus();
-  }catch(e){ toast(ghErr(e)); }
-};
-
-$("#btnAdd").onclick=()=>{ $("#xState").textContent=settings.gh?"ใช้เวลาราว 1–2 นาที":"ต้องตั้ง GitHub token ในหน้าตั้งค่าก่อน"; $("#dAdd").showModal(); };
+$("#btnUpdate").onclick=async()=>{ try{ await dispatch("all"); toast("สั่งอัปเดตแล้ว ใช้เวลาราว 1–3 นาที"); }catch(e){ if(e.message!=="no_token") toast(ghErr(e)); } };
+$("#btnAdd").onclick=()=>{ $("#linkState").textContent=settings.gh?"ใช้เวลาราว 1–2 นาที":"ต้องใส่ GitHub token ในหน้าตั้งค่าก่อน"; $("#dAdd").showModal(); };
 $("#btnAddClose").onclick=()=>$("#dAdd").close();
-$("#btnXSend").onclick=async()=>{
-  const urls=[...new Set(($("#xUrls").value.match(/https?:\/\/[^\s<>"'`]+/g)||[]).map(u=>u.replace(/[)\]>,.]+$/,"")))];
-  let items="", nItems=0;
-  const raw=$("#itemsJson").value.trim();
-  if(raw){
-    try{ const arr=JSON.parse(raw); if(!Array.isArray(arr)) throw 0; const slim=arr.filter(x=>x&&x.title&&x.url).slice(0,40).map(x=>({title:String(x.title).slice(0,200),url:x.url,summary:String(x.summary||"").slice(0,500),images:(x.images||[]).slice(0,4),source:x.source||"",likes:x.likes||0,publishedAt:x.publishedAt||""})); items=JSON.stringify(slim); while(items.length>60000&&slim.length){ slim.pop(); items=JSON.stringify(slim); } nItems=slim.length; }
-    catch{ $("#xState").textContent="ข้อมูล JSON ไม่ถูกต้อง"; return; }
-  }
-  if(!urls.length && !nItems){ $("#xState").textContent="ไม่พบลิงก์ที่ถูกต้อง (ต้องขึ้นต้นด้วย https://)"; return; }
-  if(!settings.gh){ $("#xState").textContent="ต้องตั้ง GitHub token ในหน้าตั้งค่าก่อน"; return; }
-  const b=$("#btnXSend"); b.disabled=true;
-  try{ await dispatch(urls.join(" "), items); $("#xState").textContent=`ส่งแล้ว ${urls.length} ลิงก์${nItems?` + ${nItems} ข่าวจาก JSON`:""} — ข่าวจะขึ้นเองเมื่อดึงเสร็จ`; $("#xUrls").value=""; $("#itemsJson").value=""; }
-  catch(e){ $("#xState").textContent=ghErr(e); b.disabled=false; }
+$("#btnLinkSend").onclick=async()=>{
+  const urls=[...new Set(($("#linkInput").value.match(/https?:\/\/[^\s<>"'`]+/g)||[]).map(u=>u.replace(/[)\]>,.。、]+$/,"")))];
+  if(!urls.length){ $("#linkState").textContent="ไม่พบลิงก์ (ต้องขึ้นต้นด้วย https://)"; return; }
+  try{ await dispatch("links", urls.join(" ")); $("#linkState").textContent=`ส่งแล้ว ${urls.length} ลิงก์ — ข่าวจะขึ้นเองเมื่อดึงเสร็จ`; $("#linkInput").value=""; }
+  catch(e){ $("#linkState").textContent=e.message==="no_token"?"ต้องใส่ GitHub token ในหน้าตั้งค่าก่อน":ghErr(e); }
 };
 $("#mCat").innerHTML=CATS.map(c=>`<option>${c}</option>`).join("");
-$("#btnParse").onclick=async()=>{
-  const txt=$("#mPaste").value.trim(); if(!txt){ toast("วางข่าวก่อน"); return; }
-  if(!settings.ai){ $("#parseState").textContent="ต้องใส่ Claude API key ก่อน หรือกรอกเองด้านล่าง"; return; }
-  $("#parseState").textContent="กำลังแยกข้อมูล…";
-  try{
-    const t=await claude(`แยกข้อมูลข่าวด้านล่าง ตอบเป็น JSON object เท่านั้น: {"title":"พาดหัวภาษาไทยสั้น ชวนอ่าน","category":"${CATS.join("|")}","summary":"สรุปภาษาไทย 2-4 ประโยค","source":"ชื่อแหล่ง","url":"ลิงก์ต้นทางถ้ามี ไม่งั้น \\"\\"","images":["ลิงก์รูปถ้ามีในข้อความ"]}
-ใช้เฉพาะข้อมูลในข้อความ ห้ามแต่งเพิ่ม
-
-${txt.slice(0,30000)}`,{maxTokens:1200});
-    const o=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));
-    if(o.title) $("#mTitle").value=o.title; if(CATS.includes(o.category)) $("#mCat").value=o.category;
-    if(o.summary) $("#mSummary").value=o.summary; if(o.source) $("#mSource").value=o.source;
-    if(o.url) $("#mUrl").value=o.url; if(o.images?.length) $("#mImgs").value=o.images.join(" ");
-    $("#parseState").textContent="แยกแล้ว ตรวจดูก่อนบันทึก";
-  }catch(e){ $("#parseState").textContent=aiErr(e); }
-};
 $("#fManual").addEventListener("submit",e=>{
   e.preventDefault();
   const title=$("#mTitle").value.trim(); if(!title) return;
   const url=$("#mUrl").value.trim();
-  const item={id:"m"+hash(url||title+Date.now()),title,category:$("#mCat").value,source:$("#mSource").value.trim()||"เพิ่มเอง",summary:$("#mSummary").value.trim(),details:$("#mPaste").value.trim(),url,images:$("#mImgs").value.split(/\s+/).filter(u=>/^https?:\/\//.test(u)),origin:"manual",createdAt:Date.now()};
+  const item={id:"m"+hash(url||title+Date.now()),title,category:$("#mCat").value,source:$("#mSource").value.trim()||"เพิ่มเอง",summary:$("#mSummary").value.trim(),details:$("#mSummary").value.trim(),url,images:$("#mImgs").value.split(/\s+/).filter(u=>/^https?:\/\//.test(u)),origin:"manual",createdAt:Date.now(),fetchedAt:Date.now()};
   localItems=[item,...localItems.filter(x=>x.id!==item.id)]; ls.set("od.local",localItems);
   selId=item.id; e.target.reset(); $("#dAdd").close(); merge(); toast("บันทึกแล้ว");
 });
 
 $("#btnSettings").onclick=openSettings;
 $("#btnSetClose").onclick=()=>$("#dSet").close();
-$("#btnModels").onclick=loadModels;
-function tokenProblem(t){
-  if(!t) return "";
-  if(/github\.com|https?:|\//.test(t)) return "นี่คือลิงก์ ไม่ใช่ token — ให้คัดลอกค่าที่ขึ้นต้นด้วย github_pat_ ที่ GitHub โชว์หลังกด Generate token";
-  if(!/^(github_pat_|ghp_|gho_)[A-Za-z0-9_]{20,}$/.test(t)) return "รูปแบบ token ไม่ถูกต้อง (ต้องขึ้นต้นด้วย github_pat_ หรือ ghp_ และไม่มีเว้นวรรค)";
-  return "";
-}
-async function testToken(t, r){
-  const res=await fetch(`${GH}/repos/${r}`,{headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+t}});
-  if(res.status===401) return [false,"GitHub ไม่รับ token นี้ (Bad credentials) — token อาจผิดหรือหมดอายุ"];
-  if(res.status===404) return [false,"token ใช้ได้ แต่มองไม่เห็น repo นี้ — ตอนสร้าง token ต้องเลือก repo "+r];
-  if(!res.ok) return [false,"ทดสอบไม่ผ่าน (HTTP "+res.status+")"];
-  const w=await fetch(`${GH}/repos/${r}/actions/workflows/${WF}`,{headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+t}});
-  if(w.status===403) return [false,"token ไม่มีสิทธิ์ Actions — ตั้ง Actions / Contents / Workflows เป็น Read and write"];
-  return [true,"token ใช้ได้ ✓"];
-}
 $("#btnTestGh").onclick=async()=>{
   const t=$("#sGh").value.trim(), r=$("#sRepo").value.trim()||repo(), m=$("#ghMsg");
-  const p=tokenProblem(t); if(!t){ m.className="tokmsg bad"; m.textContent="ยังไม่ได้ใส่ token"; return; }
-  if(p){ m.className="tokmsg bad"; m.textContent=p; return; }
+  if(!t){ m.className="tokmsg bad"; m.textContent="ยังไม่ได้ใส่ token"; return; }
+  const p=tokenProblem(t); if(p){ m.className="tokmsg bad"; m.textContent=p; return; }
   m.className="tokmsg"; m.textContent="กำลังทดสอบ…";
   try{ const [ok,msg]=await testToken(t,r); m.className="tokmsg "+(ok?"ok":"bad"); m.textContent=msg; }catch{ m.className="tokmsg bad"; m.textContent="ติดต่อ GitHub ไม่ได้"; }
 };
 $("#fSet").addEventListener("submit",async e=>{
   e.preventDefault();
-  const t=$("#sGh").value.trim(), m=$("#ghMsg"), p=tokenProblem(t);
-  if(p){ m.className="tokmsg bad"; m.textContent=p; $("#sGh").focus(); return; }
-  settings={repo:$("#sRepo").value.trim(),gh:t,ai:$("#sAi").value.trim(),model:$("#sModel").value};
-  ls.set("od.settings",settings); $("#dSet").close(); loadStatus();
-  if(t){ try{ const [ok,msg]=await testToken(t,repo()); toast(ok?"บันทึกแล้ว · token ใช้ได้":"บันทึกแล้ว แต่ "+msg); }catch{ toast("บันทึกการตั้งค่าแล้ว"); } } else toast("บันทึกการตั้งค่าแล้ว");
+  const t=$("#sGh").value.trim(), p=tokenProblem(t);
+  if(p){ const m=$("#ghMsg"); m.className="tokmsg bad"; m.textContent=p; $("#sGh").focus(); return; }
+  settings={repo:$("#sRepo").value.trim(),gh:t,keep:+$("#sKeep").value};
+  ls.set("od.settings",settings); $("#keepLabel").textContent=keepDays(); $("#dSet").close(); toast("บันทึกการตั้งค่าแล้ว"); loadRun();
+});
+$("#sKeep").addEventListener("change",()=>{ settings={...settings,keep:+$("#sKeep").value}; ls.set("od.settings",settings); $("#keepLabel").textContent=keepDays(); });
+let cleanArm=0;
+$("#btnClean").onclick=async()=>{
+  const b=$("#btnClean");
+  if(Date.now()-cleanArm>4000){ cleanArm=Date.now(); b.textContent=`กดอีกครั้งเพื่อลบข่าวเก่ากว่า ${keepDays()} วัน`; setTimeout(()=>b.textContent="ล้างข่าวเก่าตอนนี้",4000); return; }
+  cleanArm=0; b.textContent="ล้างข่าวเก่าตอนนี้";
+  try{ await dispatch("clean"); $("#dSet").close(); toast("กำลังล้างข่าวเก่า…"); }catch(e){ if(e.message!=="no_token") toast(ghErr(e)); }
+};
+$("#btnExport").onclick=()=>{
+  const data={app:"otaku-desk",version:2,exportedAt:new Date().toISOString(),state,localItems,settings:{repo:settings.repo||"",keep:keepDays()}};
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:"application/json"}));
+  a.download=`otaku-desk-backup-${new Date().toISOString().slice(0,10)}.json`; document.body.append(a); a.click(); a.remove();
+  $("#backupMsg").textContent="ส่งออกแล้ว (ไม่รวม token)";
+};
+$("#btnImport").onclick=()=>$("#importFile").click();
+$("#importFile").addEventListener("change",async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  try{ const d=JSON.parse(await f.text()); if(d.app!=="otaku-desk") throw 0;
+    state={...state,...(d.state||{})}; ls.set("od.state",state);
+    const ids=new Set(localItems.map(x=>x.id)); localItems=[...localItems,...(d.localItems||[]).filter(x=>!ids.has(x.id))]; ls.set("od.local",localItems);
+    $("#backupMsg").textContent="นำเข้าแล้ว"; merge();
+  }catch{ $("#backupMsg").textContent="ไฟล์ไม่ถูกต้อง"; }
+  e.target.value="";
 });
 
+$("#pMtl").addEventListener("click",async e=>{ const b=e.target.closest("#btnMtl"); if(!b) return; const n=news.find(x=>x.id===selId); if(!n) return; b.disabled=true; b.textContent="กำลังแปล…";
+  try{ const t=await gtx(n.title); const s=n.summary?await gtx(n.summary):""; setState(n.id,{mtlTitle:t,mtlSummary:s}); render(); }
+  catch{ toast("แปลไม่สำเร็จ ลองใหม่อีกครั้ง"); b.disabled=false; b.textContent="แปลคร่าวๆ (ฟรี)"; } });
 $("#btnHide").onclick=()=>{ const n=news.find(x=>x.id===selId); if(!n) return;
   if(n.origin==="manual"){ localItems=localItems.filter(x=>x.id!==n.id); ls.set("od.local",localItems); } else setState(n.id,{hidden:true});
   selId=null; padShownId=null; merge(); toast(n.origin==="manual"?"ลบแล้ว":"ซ่อนแล้ว"); };
-$("#btnWrite").onclick=write;
-$("#btnStop").onclick=()=>ctl?.abort();
-$("#btnPrompt").onclick=async()=>{ const n=news.find(x=>x.id===selId); if(!n) return; if(await copyText(buildPrompt(n))) $("#wState").innerHTML=`คัดลอกพรอมต์แล้ว — วางใน <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a> แล้วเอาบทความกลับมาวางในช่องด้านล่าง`; else toast("คัดลอกไม่ได้"); };
-$("#btnHooks").onclick=hooks;
-$("#hooks").addEventListener("click",e=>{ const b=e.target.closest("[data-hook]"); if(b) useHook(b.dataset.hook); });
+$("#btnPrompt").onclick=async()=>{ const n=news.find(x=>x.id===selId); if(!n) return; toast(await copyText(buildPrompt(n))?"คัดลอกพรอมต์แล้ว ไปวางใน Claude ได้เลย":"คัดลอกไม่ได้"); };
 $("#article").addEventListener("input",updateCount);
-$("#btnCopy").onclick=async()=>{ toast(await copyText($("#article").value)?"คัดลอกแล้ว":"คัดลอกไม่ได้ ลองเลือกข้อความเอง"); };
+$("#btnCopy").onclick=async()=>{ toast(await copyText($("#article").value)?"คัดลอกบทความแล้ว":"คัดลอกไม่ได้ ลองเลือกข้อความเอง"); };
 $("#btnCopyImgs").onclick=async()=>{ const n=news.find(x=>x.id===selId); if(n&&await copyText((n.images||[]).join("\n"))) toast("คัดลอกลิงก์รูปแล้ว"); };
 $("#btnSave").onclick=()=>{ const n=news.find(x=>x.id===selId); if(!n) return; const a=$("#article").value; setState(n.id,{article:a,status:statusOf(n)==="posted"?"posted":(a.trim()?"written":"new")}); render(); toast("บันทึกแล้ว"); };
 $("#btnPosted").onclick=()=>{ const n=news.find(x=>x.id===selId); if(!n) return; const posted=statusOf(n)==="posted"; const a=$("#article").value; setState(n.id,{article:a,status:posted?(a.trim()?"written":"new"):"posted",postedAt:posted?null:Date.now()}); render(); toast(posted?"ยกเลิกสถานะโพสต์":"ติ๊กว่าโพสต์แล้ว"); };
 
 /* ---------- boot ---------- */
+$("#keepLabel").textContent=keepDays();
 renderCats();
 loadNews(false);
-loadStatus();
-setInterval(()=>{ if(!polling && document.visibilityState==="visible"){ loadStatus(); } },120000);
+loadRun();
 })();
 </script>
 </body>
