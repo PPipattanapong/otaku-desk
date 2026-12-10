@@ -1,18 +1,20 @@
 // Otaku Desk — news fetcher (runs in GitHub Actions, Node 20, no dependencies)
-// Pulls RSS / Reddit / X posts, finds an image for every story, merges into data/news.json
+// Manual only: pulls the RSS sources and/or the links pasted on the site, finds images,
+// adds a free rough Thai translation (MTL), drops old stories, writes data/news.json
 import fs from "node:fs/promises";
 
 const NEWS_FILE = "data/news.json";
 const META_FILE = "data/meta.json";
 const SOURCES_FILE = "data/sources.json";
-const MAX_ITEMS = 400;
+const MAX_ITEMS = 200;
+const KEEP_DAYS = Math.max(1, +(process.env.KEEP_DAYS || 14));
+const MODE = (process.env.MODE || "all").trim(); // "all" = sources + links, "links" = only pasted links, "clean" = only remove old stories
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 
 const DEFAULT_SOURCES = [
   { name: "SomosKudasai", type: "rss", url: "https://somoskudasai.com/feed/" },
   { name: "Automaton", type: "rss", url: "https://automaton-media.com/en/feed/" },
   { name: "SoraNews24", type: "rss", url: "https://soranews24.com/feed/" },
-  { name: "Anime News Network", type: "rss", url: "https://www.animenewsnetwork.com/all/rss.xml?ann-edition=w", linkFilter: "/interest/" },
   { name: "Dexerto Anime", type: "rss", url: "https://www.dexerto.com/anime/feed/" }
 ];
 
@@ -87,18 +89,6 @@ async function redditJson(url) {
   let last;
   for (const t of tries) { try { return await get(t, { json: true }); } catch (e) { last = e; await sleep(/429/.test(e.message) ? 6000 : 1500); } }
   throw last;
-}
-async function fromReddit(src) {
-  let j;
-  try { j = await redditJson(src.url); }
-  catch (e) {
-    // fallback: Atom feed (often allowed when JSON is blocked)
-    const rss = src.url.replace(/\.json(\?|$)/, ".rss$1");
-    const items = await fromRss({ ...src, url: rss });
-    if (!items.length) throw e;
-    return items.map(it => ({ ...it, origin: "reddit" }));
-  }
-  return (j?.data?.children || []).map(c => c.data).filter(d => !d.stickied && !d.over_18).map(d => mapReddit(d, src.name));
 }
 function mapReddit(d, name) {
   const imgs = [];
@@ -190,37 +180,8 @@ async function ogFill(item) {
   if (!item.details || item.details.length < 400) { const txt = strip(body || (html.match(/<main[\s\S]*?<\/main>/i) || [""])[0]).slice(0, 8000); if (txt.length > (item.details || "").length) item.details = txt; }
 }
 
-/* ---------- optional: Claude translates / sorts new items ---------- */
-async function claudeEnrich(items) {
-  const key = process.env.ANTHROPIC_API_KEY; if (!key || !items.length) return;
-  const H = { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" };
-  let model = process.env.ANTHROPIC_MODEL;
-  if (!model) {
-    try { const r = await fetch("https://api.anthropic.com/v1/models?limit=50", { headers: H }); const j = await r.json(); const ids = (j.data || []).map(m => m.id); model = ids.find(i => /haiku/.test(i)) || ids.find(i => /sonnet/.test(i)) || ids[0]; } catch { }
-  }
-  if (!model) return;
-  for (let i = 0; i < items.length; i += 15) {
-    const batch = items.slice(i, i + 15);
-    const list = batch.map((it, k) => `#${k}\nTITLE: ${it.title}\nSOURCE: ${it.source}\nTEXT: ${(it.summary || it.details || "").slice(0, 700)}`).join("\n\n");
-    const prompt = `คุณคือบรรณาธิการเพจข่าวโอตาคุภาษาไทย (อนิเมะ เกม ญี่ปุ่น สาว ๆ คอสเพลย์ VTuber เรื่องไวรัล) สำหรับข่าวแต่ละข้อ ให้:
-- title_th: พาดหัวภาษาไทยสั้น ชวนอ่าน (ไม่เกิน 90 ตัวอักษร)
-- summary_th: สรุปภาษาไทย 2-3 ประโยค จากข้อมูลที่ให้เท่านั้น ห้ามแต่งเพิ่ม
-- category: หนึ่งใน ${CATS.join("|")}
-- fit: 0-10 ว่าเข้าแนวเพจแค่ไหน (เรื่องไวรัล ขำ แปลก ดราม่าเบา ๆ สาว ๆ คอสเพลย์ = สูง, ข่าวธุรกิจ/สเปคแห้ง ๆ = ต่ำ)
-ตอบเป็น JSON array เท่านั้น เช่น [{"i":0,"title_th":"...","summary_th":"...","category":"Anime","fit":7}]
-
-${list}`;
-    try {
-      const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: H, body: JSON.stringify({ model, max_tokens: 4000, messages: [{ role: "user", content: prompt }] }) });
-      const j = await r.json(); const txt = (j.content || []).map(c => c.text || "").join("");
-      const arr = JSON.parse(txt.slice(txt.indexOf("["), txt.lastIndexOf("]") + 1));
-      for (const a of arr) { const it = batch[a.i]; if (!it) continue; if (a.title_th) { it.titleOriginal = it.title; it.title = a.title_th; } if (a.summary_th) { it.summaryOriginal = it.summary; it.summary = a.summary_th; } if (CATS.includes(a.category)) it.category = a.category; if (typeof a.fit === "number") it.fit = a.fit; }
-    } catch (e) { console.log("claude enrich failed:", e.message); }
-  }
-}
-
 /* ---------- free rough translation (MTL, Google Translate web endpoint, no API key) ---------- */
-const isThai = s => /[฀-๿]/.test(s || "");
+const isThai = s => /[\u0E00-\u0E7F]/.test(s || "");
 async function mtl(text) {
   text = String(text || "").trim(); if (!text) return "";
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
@@ -238,12 +199,11 @@ const sources = await readJson(SOURCES_FILE, DEFAULT_SOURCES);
 const byId = new Map(existing.map(n => [n.id, n]));
 const fresh = []; const errors = []; const counts = {};
 
-for (const src of sources) {
-  if (src.enabled === false) continue;
+for (const src of MODE === "all" ? sources : []) {
+  if (src.enabled === false || src.type === "reddit") continue;
   try {
     let items = [];
-    if (src.type === "reddit") { await sleep(5000); items = await fromReddit(src); }
-    else if (src.type === "html") items = await fromHtml(src);
+    if (src.type === "html") items = await fromHtml(src);
     else {
       try { items = await fromRss(src); } catch (e) { if (!src.htmlUrl) throw e; errors.push(`${src.name}: feed ${e.message} → ใช้หน้าเว็บแทน`); }
       if (!items.length && src.htmlUrl) items = await fromHtml(src);
@@ -254,15 +214,15 @@ for (const src of sources) {
       const id = idFor(it.url); if (byId.has(id)) continue;
       const text = `${it.title} ${it.summary}`;
       const now = Date.now();
-      const item = { id, ...it, url: normUrl(it.url), category: guessCat(text), score: score(text) + (src.type === "reddit" ? 1 : 0), status: "new", createdAt: now, fetchedAt: now };
+      const item = { id, ...it, url: normUrl(it.url), category: guessCat(text), score: score(text), status: "new", createdAt: now, fetchedAt: now };
       byId.set(id, item); fresh.push(item); n++;
     }
     counts[src.name] = n; console.log(`${src.name}: +${n}`);
   } catch (e) { errors.push(`${src.name}: ${e.message}`); console.log(`${src.name} failed: ${e.message}`); }
 }
 
-// links sent from the site or the daily scan (X + Reddit)
-const links = (process.env.X_URLS || "").split(/[\s,]+/).filter(Boolean);
+// links pasted on the site (X / Reddit / any website)
+const links = MODE === "clean" ? [] : (process.env.LINKS || process.env.X_URLS || "").split(/[\s,]+/).filter(Boolean);
 const xUrls = [...new Set(links.filter(u => /(x|twitter)\.com\/[^/]+\/status\/\d+/.test(u)).map(normUrl))];
 const rUrls = [...new Set(links.filter(u => /reddit\.com\/r\/[^/]+\/comments\//.test(u)).map(u => u.replace(/:\/\/(old|np|m|new)\.reddit\.com/, "://www.reddit.com")).map(normUrl))];
 let xAdded = 0, rAdded = 0;
@@ -295,19 +255,14 @@ for (const u of wUrls) {
     if (addItem(it)) wAdded++;
   } catch (e) { errors.push(`${u}: ${e.message}`); }
 }
-// pre-scraped items (e.g. Reddit read in the logged-in browser by the daily scan)
-let jAdded = 0;
-try {
-  const arr = JSON.parse(process.env.ITEMS_JSON || "[]");
-  for (const x of Array.isArray(arr) ? arr : []) {
-    if (!x?.title || !x?.url) continue;
-    const it = { title: String(x.title).slice(0, 300), url: x.url, summary: String(x.summary || ""), details: String(x.details || x.summary || ""), images: (x.images || []).filter(goodImg).slice(0, 6), source: x.source || "", origin: /reddit\.com/.test(x.url) ? "reddit" : (/(x|twitter)\.com/.test(x.url) ? "x" : "web"), publishedAt: toMs(x.publishedAt), likes: +x.likes || 0 };
-    if (addItem(it)) jAdded++;
-  }
-} catch (e) { errors.push("ITEMS_JSON: " + e.message); }
-counts["X"] = xAdded; if (rUrls.length || rAdded) counts["Reddit links"] = rAdded; if (jAdded) counts["JSON"] = jAdded; if (wAdded) counts["ลิงก์เว็บ"] = wAdded;
+if (xUrls.length) counts["X"] = xAdded; if (rUrls.length) counts["Reddit"] = rAdded; if (wUrls.length) counts["ลิงก์เว็บ"] = wAdded;
 
-// images + fuller text for anything still missing them (new first, then a few older)
+// drop old stories (keeps the site fast)
+const cutoff = Date.now() - KEEP_DAYS * 86400000;
+let removed = 0;
+for (const [id, n] of byId) { const t = Math.max(n.fetchedAt || n.createdAt || 0, n.publishedAt || 0); if (t < cutoff) { byId.delete(id); removed++; } }
+
+// images + fuller text for anything still missing them (new first)
 // drop images that are really page furniture: too small, or the same picture on 3+ different stories
 function purgeImages() {
   const seen = {};
@@ -320,15 +275,14 @@ function purgeImages() {
   }
 }
 purgeImages();
-const needImg = [...byId.values()].filter(n => !(n.images || []).length && !n.imageTried).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 45);
+const needImg = [...byId.values()].filter(n => !(n.images || []).length && !n.imageTried).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, MODE === "clean" ? 0 : 30);
 for (const it of needImg) { try { await ogFill(it); } catch (e) { } it.imageTried = true; await sleep(250); }
 for (const it of fresh.filter(f => f.origin === "web" && (f.details || "").length < 400 && !needImg.includes(f)).slice(0, 25)) { try { await ogFill(it); } catch { } await sleep(250); }
 
-await claudeEnrich(fresh.filter(f => !/[฀-๿]/.test(f.title)));
 
 // rough MTL for anything not already in Thai (marked mtl: true)
 let mtlDone = 0, mtlFail = 0;
-const needMtl = [...byId.values()].filter(n => !isThai(n.title) && !n.mtlTitle).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 120);
+const needMtl = [...byId.values()].filter(n => !isThai(n.title) && !n.mtlTitle).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, MODE === "clean" ? 0 : 60);
 for (const n of needMtl) {
   if (mtlFail >= 3) { errors.push("MTL: แปลไม่ได้ชั่วคราว จะลองใหม่รอบหน้า"); break; }
   try { n.mtlTitle = await mtl(n.title); const sm = (n.summary || "").slice(0, 1500); n.mtlSummary = sm ? await mtl(sm) : ""; n.mtl = true; mtlDone++; mtlFail = 0; await sleep(700); }
@@ -336,8 +290,16 @@ for (const n of needMtl) {
 }
 if (mtlDone) counts["MTL"] = mtlDone;
 purgeImages();
-const all = [...byId.values()].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0) || (b.score || 0) - (a.score || 0)).slice(0, MAX_ITEMS);
+const sorted = [...byId.values()].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0) || (b.score || 0) - (a.score || 0));
+removed += Math.max(0, sorted.length - MAX_ITEMS);
+// keep the file small: trim long text, drop internal fields
+const all = sorted.slice(0, MAX_ITEMS).map(n => {
+  const o = { ...n, details: String(n.details || "").slice(0, 3000), summary: String(n.summary || "").slice(0, 800) };
+  if (o.mtlSummary) o.mtlSummary = o.mtlSummary.slice(0, 800);
+  delete o.score; delete o.status; delete o.titleOriginal; delete o.summaryOriginal; delete o.fit; delete o.lang;
+  return o;
+});
 await fs.mkdir("data", { recursive: true });
-await fs.writeFile(NEWS_FILE, JSON.stringify(all, null, 1));
-await fs.writeFile(META_FILE, JSON.stringify({ updatedAt: new Date().toISOString(), added: fresh.length, counts, errors, total: all.length, ai: !!process.env.ANTHROPIC_API_KEY }, null, 1));
-console.log(`added ${fresh.length}, total ${all.length}, errors ${errors.length}`);
+await fs.writeFile(NEWS_FILE, JSON.stringify(all));
+await fs.writeFile(META_FILE, JSON.stringify({ updatedAt: new Date().toISOString(), mode: MODE, keepDays: KEEP_DAYS, added: fresh.length, removed, counts, errors, total: all.length }, null, 1));
+console.log(`mode ${MODE}, added ${fresh.length}, removed ${removed}, total ${all.length}, errors ${errors.length}`);
