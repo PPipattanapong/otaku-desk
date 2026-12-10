@@ -1,18 +1,21 @@
 name: Update news
 
+# Manual only: run from the site ("อัปเดตข่าว" / "+ เพิ่มข่าว" / "ล้างข่าวเก่า") or from the Actions tab.
 on:
-  schedule:
-    - cron: '0 3 * * *'   # 10:00 Asia/Bangkok (03:00 UTC)
   workflow_dispatch:
     inputs:
-      x_urls:
-        description: 'ลิงก์โพสต์ X ที่จะดึง (คั่นด้วยเว้นวรรค)'
+      mode:
+        description: 'all = ดึงจากแหล่งข่าว + ลิงก์, links = เฉพาะลิงก์ที่วาง, clean = ล้างข่าวเก่าอย่างเดียว'
+        required: false
+        default: 'all'
+      links:
+        description: 'ลิงก์ที่จะดึง (คั่นด้วยเว้นวรรค)'
         required: false
         default: ''
-      items_json:
-        description: 'ข่าวแบบ JSON (จากงานอัตโนมัติ)'
+      keep_days:
+        description: 'เก็บข่าวย้อนหลังกี่วัน'
         required: false
-        default: ''
+        default: '14'
 
 permissions:
   contents: write
@@ -33,9 +36,9 @@ jobs:
       - name: Fetch news
         run: node scripts/fetch-news.mjs
         env:
-          X_URLS: ${{ github.event.inputs.x_urls }}
-          ITEMS_JSON: ${{ github.event.inputs.items_json }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MODE: ${{ github.event.inputs.mode }}
+          LINKS: ${{ github.event.inputs.links }}
+          KEEP_DAYS: ${{ github.event.inputs.keep_days }}
       - name: Commit
         run: |
           git config user.name "otaku-desk-bot"
